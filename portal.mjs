@@ -156,6 +156,7 @@ export function mountPortal({client,api,status,action,refresh}){
  $('refreshPushSubscribers').onclick=()=>action(loadPushSubscribers);
  const pushNotificationTypes=[
   {key:'collection_full',title:'Collection full',audience:'Owner only',detail:'Sent when a callsign group fills; prompts you to review payments.',templates:[{key:'collection_full',label:'Collection full alert',titleDefault:'Collection full — check payments',messageDefault:'{callsign} is full ({assigned}/{quantity}). Review payments before the wheel.',tokens:'{callsign}, {assigned}, {quantity}'}]},
+  {key:'owner_signup',title:'New member signup',audience:'Owner only',detail:'Sent when a new GAC member account is created.'},
   {key:'owner_message',title:'New member message',audience:'Owner only',detail:'Sent when a member sends GAC a private message.',templates:[{key:'owner_message',label:'New member message alert',titleDefault:'New GAC member message',messageDefault:'{callsign} sent you a private message. Open GAC Messages to reply.',tokens:'{callsign}'}]},
   {key:'owner_order',title:'New order or firearm request',audience:'Owner only',detail:'Sent for callsign purchases, merchandise orders, and firearm requests or checkouts.',templates:[
    {key:'owner_order_member_purchase',label:'Callsign purchase',titleDefault:'New callsign purchase',messageDefault:'A member bought numbers in {itemLabel}. Open GAC to review.',tokens:'{itemLabel}'},
