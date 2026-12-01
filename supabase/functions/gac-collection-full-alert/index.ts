@@ -437,6 +437,72 @@ Deno.serve(async (req: Request) => {
         ownerOrderFailed++;
       }
     }
+
+    let claimedOwnerSignups: unknown = [];
+    try {
+      claimedOwnerSignups = await rpc("gac_claim_owner_signup_pushes", { p_limit: 20 });
+    } catch (error) {
+      console.error("Owner signup push queue is not available:", error instanceof Error ? error.message : String(error));
+    }
+    const ownerSignups = Array.isArray(claimedOwnerSignups)
+      ? claimedOwnerSignups as Array<Record<string, unknown>>
+      : [];
+    let ownerSignupSent = 0;
+    let ownerSignupFailed = 0;
+
+    for (const ownerSignup of ownerSignups) {
+      const queueId = typeof ownerSignup.queue_id === "string" ? ownerSignup.queue_id : "";
+      try {
+        if (!(await pushEnabled("owner_signup"))) {
+          await rpc("gac_finish_owner_signup_push", { p_queue_id: queueId, p_success: true, p_error: null });
+          continue;
+        }
+        const ownerIds = Array.isArray(ownerSignup.owner_ids)
+          ? ownerSignup.owner_ids.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id))
+          : [];
+        if (!queueId || ownerIds.length === 0) throw new Error("No owner account is available for this signup alert");
+
+        const notification = await fetch("https://api.onesignal.com/notifications", {
+          method: "POST",
+          headers: {
+            Authorization: "Key " + oneSignalKey,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            app_id: ONESIGNAL_APP_ID,
+            include_aliases: { external_id: ownerIds },
+            target_channel: "push",
+            headings: { en: "New GAC member signup" },
+            contents: { en: "A new member has signed up for GAC." },
+            url: SITE_ORIGIN + "/account.html",
+          }),
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!notification.ok) {
+          await notification.body?.cancel();
+          throw new Error("OneSignal returned HTTP " + notification.status);
+        }
+        await rpc("gac_finish_owner_signup_push", {
+          p_queue_id: queueId,
+          p_success: true,
+          p_error: null,
+        });
+        ownerSignupSent++;
+      } catch (error) {
+        if (queueId) {
+          try {
+            await rpc("gac_finish_owner_signup_push", {
+              p_queue_id: queueId,
+              p_success: false,
+              p_error: error instanceof Error ? error.message : "Owner signup push failed",
+            });
+          } catch { /* Leave the lease to expire so the scheduled job can retry. */ }
+        }
+        ownerSignupFailed++;
+      }
+    }
+
     return reply({
       success: true,
       processed: alerts.length,
@@ -454,6 +520,9 @@ Deno.serve(async (req: Request) => {
       ownerOrderProcessed: ownerOrders.length,
       ownerOrderSent,
       ownerOrderFailed,
+      ownerSignupProcessed: ownerSignups.length,
+      ownerSignupSent,
+      ownerSignupFailed,
     });
   } catch (error) {
     console.error("gac-collection-full-alert failed:", error instanceof Error ? error.message : String(error));
