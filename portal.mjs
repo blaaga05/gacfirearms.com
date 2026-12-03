@@ -8,7 +8,7 @@ import {mountManualAssignment} from './manual-assignment.mjs?v=20261110-closed-f
 import {mountAdminAnnouncements} from './admin-announcements.mjs?v=20261125-push-announcements';
 import {mountMemberPresence} from './owner-presence.mjs?v=20261125-first-mission-ranks';
 import {mountSharedRecognition,personalRecognitionReady} from './shared-recognition.mjs?v=20261018-number-first';
-import {mountNumberReservations,collectionIsOpen} from './number-reservations.mjs?v=20261203-free-spot-limit-fix';
+import {mountNumberReservations,collectionIsOpen} from './number-reservations.mjs?v=20261203-precheckout-cap';
 import {wheelSequence} from './wheel-sequence.mjs?v=20261011-multi-spin';
 import {mountMessages} from './messages.mjs?v=20261124-private-message-push';
 export function mountPortal({client,api,status,action,refresh}){
@@ -244,7 +244,7 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  presence=mountMemberPresence({client,mount:member});
  sharedNotice=mountSharedRecognition();
  const holdLabel=el('label','Unpaid number hold duration (minutes)');holdLabel.htmlFor='holdMinutes';const holdInput=document.createElement('input');holdInput.id='holdMinutes';holdInput.type='number';holdInput.min='1';holdInput.max='60';holdInput.step='1';holdInput.required=true;holdInput.value='10';const holdHelp=el('p','Choose 1–60 minutes. This applies to new holds; existing holds keep their expiry. Holds always end by recognition time.');holdHelp.className='small';$('wheelForm').querySelector('label[for="wheelSchedule"]').before(holdLabel,holdInput,holdHelp);
- holds=mountNumberReservations({client,getCollection:()=>active,getProfile:()=>profile,isOwner:()=>owner,clock:()=>Date.now()+serverOffset,action,status,addAdmin,openMember:id=>{const m=memberList.find(m=>m.user_id===id);if(m)openMember(m)},onSelection:numbers=>{selected=new Set(numbers)},onChanged:renderCollections});
+ holds=mountNumberReservations({client,getCollection:()=>active,getProfile:()=>profile,isOwner:()=>owner,clock:()=>Date.now()+serverOffset,action,status,addAdmin,openMember:id=>{const m=memberList.find(m=>m.user_id===id);if(m)openMember(m)},getFreeSpotLimit:collectionId=>{const c=collections.find(g=>g.id===collectionId);return c?.price_cents===0?c.free_spots_per_member:null},getFreeSpotClaimedCount:collectionId=>{const assigned=new Set();for(const order of memberOddsOrders){if(order.collection_id!==collectionId)continue;for(const number of order.gac_numbers||[])assigned.add(Number(number.edition_number));}for(const number of memberOddsLocalAssignments.get(collectionId)||[])assigned.add(Number(number));return assigned.size},onSelection:numbers=>{selected=new Set(numbers)},onChanged:renderCollections});
  // Preserve existing copy keys while restoring a compact digital logo receipt tab.
  nav.querySelector('button[data-panel="mine"]').textContent='Digital logos';
  mine.querySelector('h2').textContent='My digital logos';
