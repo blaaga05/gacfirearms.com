@@ -33,8 +33,8 @@ const req = (b, headers = {}) => new Request("https://x/f", { method: "POST", bo
 const start = { action: "start", firearm_id: "22222222-2222-4222-8222-222222222222", access, buyer: { name: "Bob", email: "b@x.com", phone: "555" },
   residence_state: "GA", tax_state: "GA", tax_jurisdiction: "Macon", transfer_method: "destination_ffl", ffl: { number: "1-58-153-07-9K-24723" }, eligible: true, acknowledged: true };
 const okRpc = { gac_firearm_checkout_enabled: () => true, gac_firearm_checkout_rate_ok: () => true,
-  gac_begin_firearm_checkout_v2: () => ({ invoice: "GAF" + "A".repeat(20), amount_cents: 56000, ffl_found: true, ffl_name: "D", ffl_city: "C", ffl_state: "GA" }),
-  gac_firearm_order_for_payment: () => ({ invoice: "GAF" + "A".repeat(20), name: "Acme One 9mm", price_cents: 50000, shipping_cents: 2500, tax_cents: 3500, total_cents: 56000, email: "b@x.com", tax_jurisdiction: "Macon" }) };
+  gac_begin_firearm_checkout_v2: () => ({ invoice: "GAF" + "A".repeat(17), amount_cents: 56000, ffl_found: true, ffl_name: "D", ffl_city: "C", ffl_state: "GA" }),
+  gac_firearm_order_for_payment: () => ({ invoice: "GAF" + "A".repeat(17), name: "Acme One 9mm", price_cents: 50000, shipping_cents: 2500, tax_cents: 3500, total_cents: 56000, email: "b@x.com", tax_jurisdiction: "Macon" }) };
 
 // 1. start opens an authOnly hosted page
 { const m = mock({ rpc: okRpc }); const r = await createFirearmCheckoutHandler({ env, fetcher: m.f })(req(start)); const b = await r.json();
@@ -80,7 +80,7 @@ const okRpc = { gac_firearm_checkout_enabled: () => true, gac_firearm_checkout_r
   assert.equal(fr.status, 409); assert.equal(fm.calls.find((c) => c.url.includes("gac_finish_firearm_resolution")).body.p_success, false);
   console.log("ok owner approve/deny/non-owner/decline"); }
 // 5. webhook: hold recorded; stray hold released; own capture ignored; captured re-delivery not voided
-const tx = (o) => ({ transId: "777", transactionType: "authOnlyTransaction", responseCode: "1", transactionStatus: "authorizedPendingCapture", authAmount: "560.00", order: { invoiceNumber: "GAF" + "A".repeat(20) }, ...o });
+const tx = (o) => ({ transId: "777", transactionType: "authOnlyTransaction", responseCode: "1", transactionStatus: "authorizedPendingCapture", authAmount: "560.00", order: { invoiceNumber: "GAF" + "A".repeat(17) }, ...o });
 { const m = mock({ rpc: { gac_observe_firearm_authorization: () => ({ outcome: "authorized", void: false }) } });
   assert.equal((await observeFirearmTransaction(env, tx(), m.f)).outcome, "authorized");
   const s = mock({ rpc: { gac_observe_firearm_authorization: () => ({ outcome: "late", void: true }) } });

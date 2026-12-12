@@ -100,7 +100,7 @@ begin
  shipping := case when p_transfer_method='destination_ffl' then pricing.shipping_cents else 0 end;
  tax := round((item.price_cents + case when coalesce((rate->>'taxShipping')::boolean,false) then shipping else 0 end) * coalesce((rate->>'rateBps')::numeric,0) / 10000)::integer;
  total := item.price_cents+shipping+tax;
- inv := 'GAF'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,20));
+ inv := 'GAF'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,17));
  insert into public.gac_firearm_checkout_orders(invoice_number,firearm_item_id,firearm_name,firearm_price_cents,shipping_cents,tax_cents,total_cents,tax_state,tax_jurisdiction,transfer_method,buyer_name,buyer_email,buyer_phone,residence_state,destination_ffl_name,destination_ffl_city,destination_ffl_state,destination_ffl_phone,destination_ffl_email,buyer_affirms_eligibility,buyer_acknowledges_review,destination_ffl_number,ffl_lookup_found,access_hash,buyer_user_id,ffl_state_matches_residence)
  values(inv,item.fastbound_item_id,concat_ws(' ',item.manufacturer,item.model,item.caliber),item.price_cents,shipping,tax,total,p_tax_state,trim(p_tax_jurisdiction),p_transfer_method,trim(p_buyer_name),lower(trim(p_buyer_email)),trim(p_buyer_phone),p_residence_state,f_name,f_city,f_state,f_phone,coalesce(lower(trim(p_ffl_email)),''),p_eligible,p_acknowledged,fnum,ffl_hit,p_access_hash,p_buyer_user_id,
    case when p_transfer_method='destination_ffl' then f_state=p_residence_state else null end);

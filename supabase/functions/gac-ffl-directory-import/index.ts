@@ -2,7 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { toDirectoryRows } from "../_shared/ffl-directory.mjs";
 
 // Owner-only: replaces the FFL directory with the ATF "Complete list of FFLs" CSV.
-const SITE_ORIGIN = "https://gacfirearms.com";
+// The allowed site comes from GAC_SITE_ORIGIN (production: gacfirearms.com; sandbox: its own site).
+const SITE_ORIGIN = (Deno.env.get("GAC_SITE_ORIGIN") || "https://gacfirearms.com").replace(/\/+$/, "");
 const MAX_BYTES = 20 * 1024 * 1024;
 
 Deno.serve(async (req: Request) => {

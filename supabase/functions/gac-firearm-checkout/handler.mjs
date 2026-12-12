@@ -4,7 +4,7 @@ import { authorize, backend, cents, gatewayConfig } from "../_shared/authorizene
 
 const UUID = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const SECRET = /^[a-f\d]{64}$/;
-const INVOICE = /^GAF[A-Z0-9]{20}$/;
+const INVOICE = /^GAF[A-Z0-9]{17}$/;
 const STATE = /^[A-Z]{2}$/;
 const clean = (v, max) => String(v ?? "").trim().replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max);
 
@@ -162,8 +162,8 @@ export function createFirearmCheckoutHandler({ env, fetcher = fetch, logger = co
           transactionType: "authOnlyTransaction", amount: money(info.total_cents),
           order: { invoiceNumber: info.invoice, description: "Firearm order (card hold)" },
           lineItems: { lineItem: [{ itemId: "FIREARM1", name: String(info.name || "Firearm").slice(0, 31), quantity: "1", unitPrice: money(info.price_cents) }] },
-          customer: { email: info.email },
         };
+        // Authorize.net requires these fields in this exact order: order, lineItems, tax, shipping.
         if (info.tax_cents > 0) transactionRequest.tax = { amount: money(info.tax_cents), name: "Sales tax", description: String(info.tax_jurisdiction || "Sales tax").slice(0, 255) };
         if (info.shipping_cents > 0) transactionRequest.shipping = { amount: money(info.shipping_cents), name: "Shipping to dealer", description: "Shipping and insurance" };
         const data = await authorize(env, "getHostedPaymentPageRequest", {
@@ -215,7 +215,7 @@ export function createFirearmCheckoutHandler({ env, fetcher = fetch, logger = co
       }
     } catch (error) {
       const code = typeof error?.code === "string" && /^E\d{5}$/.test(error.code) ? error.code : null;
-      try { logger?.error?.("GAC firearm checkout failed", { stage, errorName: String(error?.name || "Error").slice(0, 40), gatewayCode: code }); } catch { /* ignore */ }
+      try { logger?.error?.("GAC firearm checkout failed", { stage, errorName: String(error?.name || "Error").slice(0, 40), gatewayCode: code, gatewayText: typeof error?.detail === "string" ? error.detail.slice(0, 300) : null }); } catch { /* ignore */ }
       return reply({ error: "Checkout could not complete. If you may have been charged, do not try again; contact GAC." }, 409);
     }
   };
