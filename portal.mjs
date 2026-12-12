@@ -2,6 +2,7 @@ import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-referenc
 import {mountAdminNavigation} from './admin-navigation.mjs?v=20261029-green-notification-counts';
 import {mountMerchAdmin} from './merch-admin.mjs?v=20261114-decrease-stock';
 import {mountFirearmAdmin} from './firearm-admin.mjs?v=20261021-order-indicators';
+import {mountFirearmCheckoutAdmin} from './firearm-checkout-admin.mjs?v=1';
 import {mountStoreOrdersAdmin} from './store-orders-admin.mjs?v=20261028-ak-reference';
 import {mountHostedCheckout} from './hosted-checkout.mjs?v=20261115-payment-readiness';
 import {mountManualAssignment} from './manual-assignment.mjs?v=20261110-closed-free-collections';
@@ -195,6 +196,7 @@ export function mountPortal({client,api,status,action,refresh}){
  $('archiveFind').oninput=$('archiveFilter').onchange=()=>{archivePage=0;renderGroupArchive()};$('archivePrevious').onclick=()=>{archivePage=Math.max(0,archivePage-1);renderGroupArchive()};$('archiveNext').onclick=()=>{archivePage++;renderGroupArchive()};
  merchAdmin=mountMerchAdmin({client,addAdmin,action,status});
  firearmAdmin=mountFirearmAdmin({client,addAdmin,action,status,onNewOrders:count=>adminNavigation?.setIndicator('firearms',count,'firearm requests')});
+ mountFirearmCheckoutAdmin({client,addAdmin,action,status});
  storeOrdersAdmin=mountStoreOrdersAdmin({client,addAdmin,action,status,onNewOrders:count=>adminNavigation?.setIndicator('storeOrders',count,'merchandise orders or payment reviews')});
  adminNavigation=mountAdminNavigation({admin,nav:adminNav,menu:ownerMenuItems,panels:adminPanels,onSelect:key=>{show('admin');showAdmin(key);}})
  for(const x of admin.querySelectorAll('[data-copy]'))delete x.dataset.copy;

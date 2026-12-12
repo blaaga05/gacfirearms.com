@@ -1,5 +1,5 @@
 export const API='https://api.authorize.net/xml/v1/request.api';
-const PRODUCTION_PROJECT='https://egrsgfukkramgbibqsbx.supabase.co';
+const PRODUCTION_PROJECT='https://yuuagwxqhxiiybwjhome.supabase.co';
 export function gatewayConfig(env){
  const mode=env('AUTHORIZENET_ENVIRONMENT')||'production';
  if(!['sandbox','production'].includes(mode))throw Error('Invalid payment environment');
@@ -34,6 +34,14 @@ export async function processNotification(env,data,fetcher=fetch){
  try{response=await authorize(env,'getTransactionDetailsRequest',{transId:tx},fetcher)}catch(e){throw e}
  const t=response.transaction;
  if(!t||String(t.transId)!==tx)throw Error('Transaction details unavailable');
+ // Firearm holds (invoice GAF...) use their own hold/capture flow, separate from logo and merchandise payments.
+ if(/^GAF/.test(String(t.order?.invoiceNumber||''))){
+  const {observeFirearmTransaction}=await import('../gac-firearm-checkout/handler.mjs');
+  const seen=await observeFirearmTransaction(env,t,fetcher);
+  const firearmOutcome=seen.outcome==='authorized'?'credited':seen.outcome==='ignored'?'ignored':'review';
+  await db('gac_finish_authorizenet_notification',{p_notification:data.notificationId,p_outcome:firearmOutcome});
+  return firearmOutcome;
+ }
  const {observeTransaction}=await import('../gac-payment-recovery/handler.mjs');
  const result=await observeTransaction(env,t,fetcher);
  const outcome=result.outcome==='credited'?'credited':['review','replacement'].includes(result.outcome)?'review':'ignored';
