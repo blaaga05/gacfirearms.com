@@ -1,6 +1,6 @@
 import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-reference';
 import {mountAdminNavigation} from './admin-navigation.mjs?v=20261212-order4';
-import {mountMerchAdmin} from './merch-admin.mjs?v=20261114-decrease-stock';
+import {mountMerchAdmin} from './merch-admin.mjs?v=20261212-overhaul';
 import {mountFirearmAdmin} from './firearm-admin.mjs?v=20261212-movable';
 import {mountFirearmCheckoutAdmin} from './firearm-checkout-admin.mjs?v=20261212-controls';
 import {mountAdminAttention} from './admin-attention.mjs?v=1';
