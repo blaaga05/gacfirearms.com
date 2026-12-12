@@ -27,6 +27,19 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, on
     } else card.append(el("p", "Local pickup"));
     if (o.attention_note) card.append(el("p", "Note: " + o.attention_note, "meta"));
     if (o.authorization_expires_at && o.status === "authorized_pending_review") card.append(el("p", "Hold must be captured by " + new Date(o.authorization_expires_at).toLocaleString(), "meta"));
+    if (o.status === "captured") {
+      const SH = { not_shipped: "Not shipped yet", shipped: "Shipped", delivered: "Delivered" };
+      const box = el("div"); box.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px";
+      const mk = (label, node) => { const w = el("label", label); w.append(node); box.append(w); return node; };
+      const st = document.createElement("select"); for (const [v, l] of Object.entries(SH)) { const op = el("option", l); op.value = v; st.append(op); } st.value = o.shipment_status || "not_shipped";
+      const car = document.createElement("select"); for (const v of ["", "USPS", "UPS", "FedEx", "Other"]) { const op = el("option", v || "Select carrier"); op.value = v; car.append(op); } car.value = o.carrier || "";
+      const tr = document.createElement("input"); tr.type = "text"; tr.maxLength = 120; tr.placeholder = "Tracking number"; tr.value = o.tracking_number || "";
+      const ur = document.createElement("input"); ur.type = "url"; ur.maxLength = 1000; ur.placeholder = "https:// tracking link"; ur.value = o.tracking_url || "";
+      mk("Shipment", st); mk("Carrier", car); mk("Tracking number", tr); mk("Tracking link", ur);
+      const sv = el("button", "Save shipment"); sv.type = "button"; sv.className = "secondary"; sv.style.cssText = "justify-self:start";
+      sv.onclick = () => action(async () => { await rpc("gac_owner_set_firearm_shipment", { p_order: o.id, p_carrier: car.value, p_tracking: tr.value, p_url: ur.value, p_status: st.value }); await load(); status("Shipment saved."); });
+      card.append(box, sv);
+    }
     if (o.status === "authorized_pending_review") {
       const row = el("div"); row.style.cssText = "display:flex;gap:10px;flex-wrap:wrap";
       if (o.transfer_method === "destination_ffl") {
@@ -48,9 +61,10 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, on
     const [orders, s] = await Promise.all([rpc("gac_owner_firearm_checkout_orders"), rpc("gac_owner_firearm_checkout_settings")]);
     settings = s; const list = $("fcOrders"); list.replaceChildren();
     const shown = (orders || []).filter((o) => o.status !== "pending_authorization");
-    const open = shown.filter((o) => OPEN_STATES.includes(o.status)), done = shown.filter((o) => !OPEN_STATES.includes(o.status));
+    const isOpen = (o) => OPEN_STATES.includes(o.status) || (o.status === "captured" && o.shipment_status !== "delivered");
+    const open = shown.filter(isOpen), done = shown.filter((o) => !isOpen(o));
     onCount(open.filter((o) => o.status === "authorized_pending_review").length);
-    list.append(el("h3", "Needs your attention" + (open.length ? " (" + open.length + ")" : "")));
+    list.append(el("h3", "Open orders" + (open.length ? " (" + open.length + ")" : "")));
     if (!open.length) list.append(el("p", "Nothing waiting for you.", "meta")); else for (const o of open) list.append(orderCard(o));
     if (done.length) {
       // Finished orders stay on record but are folded away so the screen stays short.
