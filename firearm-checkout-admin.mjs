@@ -1,3 +1,4 @@
+import { trackingLink } from "./tracking-link.mjs?v=1";
 // Owner-only panel: firearm checkout orders (card holds), dealer verification, ATF list upload, open/close switch.
 // All permissions are enforced by the database and Edge Functions; this file only draws the screen.
 const money = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((cents || 0) / 100);
@@ -34,10 +35,10 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, on
       const st = document.createElement("select"); for (const [v, l] of Object.entries(SH)) { const op = el("option", l); op.value = v; st.append(op); } st.value = o.shipment_status || "not_shipped";
       const car = document.createElement("select"); for (const v of ["", "USPS", "UPS", "FedEx", "Other"]) { const op = el("option", v || "Select carrier"); op.value = v; car.append(op); } car.value = o.carrier || "";
       const tr = document.createElement("input"); tr.type = "text"; tr.maxLength = 120; tr.placeholder = "Tracking number"; tr.value = o.tracking_number || "";
-      const ur = document.createElement("input"); ur.type = "url"; ur.maxLength = 1000; ur.placeholder = "https:// tracking link"; ur.value = o.tracking_url || "";
+      const ur = document.createElement("input"); ur.type = "url"; ur.maxLength = 1000; ur.placeholder = "Left blank = built from the tracking number"; ur.value = o.tracking_url || "";
       mk("Shipment", st); mk("Carrier", car); mk("Tracking number", tr); mk("Tracking link", ur);
       const sv = el("button", "Save shipment"); sv.type = "button"; sv.className = "secondary"; sv.style.cssText = "justify-self:start";
-      sv.onclick = () => action(async () => { await rpc("gac_owner_set_firearm_shipment", { p_order: o.id, p_carrier: car.value, p_tracking: tr.value, p_url: ur.value, p_status: st.value }); await load(); status("Shipment saved."); });
+      sv.onclick = () => action(async () => { await rpc("gac_owner_set_firearm_shipment", { p_order: o.id, p_carrier: car.value, p_tracking: tr.value, p_url: ur.value.trim() || trackingLink(car.value, tr.value), p_status: st.value }); await load(); status("Shipment saved."); });
       card.append(box, sv);
     }
     if (o.status === "authorized_pending_review") {

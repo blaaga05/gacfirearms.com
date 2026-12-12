@@ -1,3 +1,4 @@
+import {trackingLink} from './tracking-link.mjs?v=1';
 import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-reference';
 const money=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e};
@@ -43,12 +44,12 @@ export function mountStoreOrdersAdmin({client,addAdmin,action,status,onNewOrders
    for(const value of CARRIERS){const o=text("option",value||"Select carrier");o.value=value;carrier.append(o);}
    carrier.value=order.carrier||"";
    const tracking=document.createElement("input");tracking.type="text";tracking.maxLength=120;tracking.value=order.tracking_number||"";tracking.placeholder="Tracking number";
-   const trackingUrl=document.createElement("input");trackingUrl.type="url";trackingUrl.maxLength=1000;trackingUrl.value=order.tracking_url||"";trackingUrl.placeholder="https:// carrier tracking link";
+   const trackingUrl=document.createElement("input");trackingUrl.type="url";trackingUrl.maxLength=1000;trackingUrl.value=order.tracking_url||"";trackingUrl.placeholder="Left blank = built from the tracking number";
    const fields=document.createElement("div");fields.className="so-fields";
    field(fields,"Status",statusSelect);field(fields,"Carrier",carrier);field(fields,"Tracking number",tracking);field(fields,"Tracking link",trackingUrl);
    const save=text("button","Save");save.type="button";save.className="secondary";save.style.justifySelf="start";
    save.onclick=()=>action(async()=>{
-    const url=trackingUrl.value.trim();
+    const url=trackingUrl.value.trim()||trackingLink(carrier.value,tracking.value);
     if(url&&!/^https:\/\//i.test(url))throw Error("Tracking link must start with https://");
     const nextStatus=statusSelect.value,now=new Date().toISOString(),userResult=await client.auth.getUser();
     const patch={fulfillment_status:nextStatus,carrier:carrier.value||null,tracking_number:tracking.value.trim()||null,tracking_url:url||null,shipped_at:nextStatus==="shipped"||nextStatus==="delivered"?(order.shipped_at||now):null,delivered_at:nextStatus==="delivered"?(order.delivered_at||now):null,updated_at:now,updated_by:userResult.data?.user?.id||null};
