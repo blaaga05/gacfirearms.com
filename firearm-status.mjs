@@ -22,7 +22,7 @@ function show(o) {
   say(t, text, ["authorization_failed", "cancelled", "expired"].includes(o.status) ? "warn" : "ok");
 }
 async function poll(n = 0) {
-  if (!/^GAF[A-Z0-9]{20}$/.test(invoice) || !/^[a-f\d]{64}$/.test(access)) return say("We can't open this order here", "Open the page from the same browser you used to check out, or contact GAC with your order number.", "warn");
+  if (!/^GAF[A-Z0-9]{17}$/.test(invoice) || !/^[a-f\d]{64}$/.test(access)) return say("We can't open this order here", "Open the page from the same browser you used to check out, or contact GAC with your order number.", "warn");
   try {
     const o = await callCheckout({ action: "status", invoice, access }); show(o);
     if (["pending_authorization", "capture_processing", "void_processing"].includes(o.status) && n < 45) setTimeout(() => poll(n + 1), 4000);
