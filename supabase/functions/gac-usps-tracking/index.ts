@@ -8,7 +8,6 @@ const SITE_ORIGIN = (Deno.env.get("GAC_SITE_ORIGIN") || "https://gacfirearms.com
 const USPS = "https://apis.usps.com";
 const MAX_PER_RUN = 25;
 // Tracking 3.0 is closed to new users; Tracking 3.2 is served under v3r2.
-const TRACKING_PATH = Deno.env.get("USPS_TRACKING_PATH") || "/tracking/v3r2/tracking/";
 // Barcode numbers can carry a 420+ZIP routing prefix (34 or 31 digits); USPS wants the last 22 digits.
 const clean = (n: string) => { const d = n.replace(/\s+/g, ""); return /^420\d{31}$|^420\d{27}$/.test(d) ? d.slice(-22) : d; };
 
@@ -55,11 +54,18 @@ Deno.serve(async (req: Request) => {
     const token = (await tokenRes.json()).access_token;
     if (!token) return reply({ error: "USPS did not return an access token." }, 502);
 
+    const PATHS = Deno.env.get("USPS_TRACKING_PATH") ? [Deno.env.get("USPS_TRACKING_PATH")!] : ["/tracking/v3r2/tracking/", "/tracking/v3r2/"];
+    let pathIndex = 0;
     const lookup = async (num: string) => {
-      const r = await fetch(USPS + TRACKING_PATH + encodeURIComponent(clean(num)) + "?expand=SUMMARY", { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
-      let j: Record<string, unknown> = {};
-      try { j = await r.json(); } catch { /* not json */ }
-      if (!r.ok) return { ok: false, http: r.status, message: String((j as { error?: { message?: string } }).error?.message || "") };
+      let r: Response, j: Record<string, unknown> = {};
+      for (; ; pathIndex++) {
+        r = await fetch(USPS + PATHS[pathIndex] + encodeURIComponent(clean(num)) + "?expand=SUMMARY", { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+        j = {}; try { j = await r.json(); } catch { /* not json */ }
+        const noPath = r.status === 400 && /No API path found/i.test(JSON.stringify(j));
+        if (noPath && pathIndex < PATHS.length - 1) continue;
+        break;
+      }
+      if (!r.ok) return { ok: false, http: r.status, message: String((j as { error?: { message?: string } }).error?.message || (j as { message?: string }).message || "").slice(0, 300) };
       const category = String(j.statusCategory || ""), summary = String(j.statusSummary || j.status || "");
       return { ok: true, category, summary, delivered: /^delivered$/i.test(category) };
     };
