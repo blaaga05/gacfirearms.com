@@ -2,6 +2,7 @@
 // All permissions are enforced by the database and Edge Functions; this file only draws the screen.
 const money = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((cents || 0) / 100);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const OPEN_STATES = ["authorized_pending_review", "capture_processing", "void_processing"];
 const LABEL = { authorized_pending_review: "Awaiting your review", capture_processing: "Charging…", void_processing: "Releasing hold…", captured: "Approved and charged", cancelled: "Cancelled / released", authorization_failed: "Hold failed", pending_authorization: "Buyer entering card" };
 
 export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status }) {
@@ -46,7 +47,19 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status }) 
     const [orders, s] = await Promise.all([rpc("gac_owner_firearm_checkout_orders"), rpc("gac_owner_firearm_checkout_settings")]);
     settings = s; const list = $("fcOrders"); list.replaceChildren();
     const shown = (orders || []).filter((o) => o.status !== "pending_authorization");
-    if (!shown.length) list.append(el("p", "No firearm checkout orders yet.", "meta")); else for (const o of shown) list.append(orderCard(o));
+    const open = shown.filter((o) => OPEN_STATES.includes(o.status)), done = shown.filter((o) => !OPEN_STATES.includes(o.status));
+    list.append(el("h3", "Needs your attention" + (open.length ? " (" + open.length + ")" : "")));
+    if (!open.length) list.append(el("p", "Nothing waiting for you.", "meta")); else for (const o of open) list.append(orderCard(o));
+    if (done.length) {
+      // Finished orders stay on record but are folded away so the screen stays short.
+      const fold = el("details"); fold.style.margin = "16px 0"; fold.append(el("summary", "Finished (" + done.length + ")"));
+      for (const o of done) {
+        const row = el("details"); row.style.cssText = "margin:8px 0;padding-left:12px";
+        row.append(el("summary", (LABEL[o.status] || o.status) + " · " + money(o.total_cents) + " · " + o.invoice_number));
+        row.append(orderCard(o)); fold.append(row);
+      }
+      list.append(fold);
+    }
     $("fcSettings").textContent = "Online checkout is " + (s.enabled ? "OPEN" : "CLOSED") + ". Accepted dealer license types: " + s.accepted_ffl_types.join(", ") + ". Card hold window: " + s.authorization_window_days + " days. ATF dealers loaded: " + s.directory_count + (s.directory_loaded_at ? " (" + new Date(s.directory_loaded_at).toLocaleDateString() + ")" : "") + ". Tax destinations: " + s.tax_rate_count + ".";
     $("fcToggle").textContent = s.enabled ? "Close online checkout" : "Open online checkout";
   }
