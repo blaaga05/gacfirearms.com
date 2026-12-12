@@ -60,8 +60,11 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status }) 
     const file = $("fcFile").files[0]; if (!file) throw Error("Choose the ATF CSV file first.");
     if (file.size > 20 * 1024 * 1024) throw Error("That file is too large.");
     $("fcUploadStatus").textContent = "Uploading… this can take up to a minute.";
-    const { data, error } = await client.functions.invoke("gac-ffl-directory-import", { body: await file.text(), headers: { "Content-Type": "text/csv" } });
-    if (data?.error) throw Error(data.error); if (error) throw Error("Upload failed. The old list was kept.");
+    const csv = await file.text();
+    if (!csv.length) throw Error("That file read as empty (" + file.size + " bytes). If it is in a cloud folder, download it to this computer first, then choose it again.");
+    const { data, error } = await client.functions.invoke("gac-ffl-directory-import", { body: new Blob([csv], { type: "text/csv" }) });
+    if (error) { let msg = ""; try { msg = (await error.context.json()).error || ""; } catch (_) {} throw Error((msg || "Upload failed") + " The old list was kept."); }
+    if (data?.error) throw Error(data.error);
     $("fcUploadStatus").textContent = "Loaded " + data.loaded + " licenses" + (data.removed ? "; removed " + data.removed + " old ones" : "") + ".";
     await load();
   });
