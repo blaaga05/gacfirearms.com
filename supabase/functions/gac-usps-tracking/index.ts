@@ -7,6 +7,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const SITE_ORIGIN = (Deno.env.get("GAC_SITE_ORIGIN") || "https://gacfirearms.com").replace(/\/+$/, "");
 const USPS = "https://apis.usps.com";
 const MAX_PER_RUN = 25;
+// Tracking 3.0 is closed to new users; Tracking 3.2 is served under v3r2.
+const TRACKING_PATH = Deno.env.get("USPS_TRACKING_PATH") || "/tracking/v3r2/tracking/";
+// Barcode numbers can carry a 420+ZIP routing prefix (34 or 31 digits); USPS wants the last 22 digits.
+const clean = (n: string) => { const d = n.replace(/\s+/g, ""); return /^420\d{31}$|^420\d{27}$/.test(d) ? d.slice(-22) : d; };
 
 Deno.serve(async (req: Request) => {
   const requestOrigin = req.headers.get("origin") || "";
@@ -52,7 +56,7 @@ Deno.serve(async (req: Request) => {
     if (!token) return reply({ error: "USPS did not return an access token." }, 502);
 
     const lookup = async (num: string) => {
-      const r = await fetch(USPS + "/tracking/v3/tracking/" + encodeURIComponent(num) + "?expand=SUMMARY", { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+      const r = await fetch(USPS + TRACKING_PATH + encodeURIComponent(clean(num)) + "?expand=SUMMARY", { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
       let j: Record<string, unknown> = {};
       try { j = await r.json(); } catch { /* not json */ }
       if (!r.ok) return { ok: false, http: r.status, message: String((j as { error?: { message?: string } }).error?.message || "") };
@@ -61,7 +65,7 @@ Deno.serve(async (req: Request) => {
     };
 
     if (body.action === "test") {
-      const num = String(body.tracking || "").replace(/\s+/g, "");
+      const num = clean(String(body.tracking || ""));
       if (!/^[A-Za-z0-9]{10,40}$/.test(num)) return reply({ error: "Enter a tracking number." }, 400);
       return reply({ result: await lookup(num) });
     }
