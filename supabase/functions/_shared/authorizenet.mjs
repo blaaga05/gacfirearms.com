@@ -23,7 +23,7 @@ export function backend(env,fetcher=fetch){
 export async function authorize(env,name,params,fetcher=fetch,allowEmpty=false){
  const {login,key,api}=gatewayConfig(env);if(!login||!key)throw Error('Payment gateway not configured');
  const r=await fetcher(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[name]:{merchantAuthentication:{name:login,transactionKey:key},...params}}),signal:AbortSignal.timeout(15000)});
- if(!r.ok)throw Error('Payment gateway unavailable');const data=JSON.parse((await r.text()).replace(/^\uFEFF/,''));if(data.messages?.resultCode!=='Ok'&&!(allowEmpty&&data.messages?.message?.some(m=>m.code==='E00040'))){const code=data.messages?.message?.[0]?.code;throw Object.assign(Error('Payment gateway could not complete this request'),{code:/^E[0-9]{5}$/.test(code||'')?code:undefined});}return data;
+ if(!r.ok)throw Error('Payment gateway unavailable');const data=JSON.parse((await r.text()).replace(/^\uFEFF/,''));if(data.messages?.resultCode!=='Ok'&&!(allowEmpty&&data.messages?.message?.some(m=>m.code==='E00040'))){const code=data.messages?.message?.[0]?.code;throw Object.assign(Error('Payment gateway could not complete this request'),{code:/^E[0-9]{5}$/.test(code||'')?code:undefined,detail:String(data.messages?.message?.[0]?.text||'').slice(0,300)});}return data;
 }
 export function cents(value){const s=String(value);if(!/^\d{1,8}(\.\d{1,2})?$/.test(s))throw Error('Invalid gateway amount');const [a,b='']=s.split('.');return Number(a)*100+Number(b.padEnd(2,'0'));}
 export async function processNotification(env,data,fetcher=fetch){
@@ -34,6 +34,14 @@ export async function processNotification(env,data,fetcher=fetch){
  try{response=await authorize(env,'getTransactionDetailsRequest',{transId:tx},fetcher)}catch(e){throw e}
  const t=response.transaction;
  if(!t||String(t.transId)!==tx)throw Error('Transaction details unavailable');
+ // Firearm holds (invoice GAF...) use their own hold/capture flow, separate from logo and merchandise payments.
+ if(/^GAF/.test(String(t.order?.invoiceNumber||''))){
+  const {observeFirearmTransaction}=await import('../gac-firearm-checkout/handler.mjs');
+  const seen=await observeFirearmTransaction(env,t,fetcher);
+  const firearmOutcome=seen.outcome==='authorized'?'credited':seen.outcome==='ignored'?'ignored':'review';
+  await db('gac_finish_authorizenet_notification',{p_notification:data.notificationId,p_outcome:firearmOutcome});
+  return firearmOutcome;
+ }
  const {observeTransaction}=await import('../gac-payment-recovery/handler.mjs');
  const result=await observeTransaction(env,t,fetcher);
  const outcome=result.outcome==='credited'?'credited':['review','replacement'].includes(result.outcome)?'review':'ignored';

@@ -2,9 +2,9 @@ import {firstInStockSize,stockFor,stockLabel} from './merch-inventory.mjs?v=2026
 import {CART_KEY,money,safeCart,addItem,charges} from './merch-cart.mjs?v=20261026-merch-payment-return-reconcile';
 import {mountMerchCheckout,merchandiseCartHoldMessage} from './merch-checkout.mjs?v=20261106-free-shipping-label';
 const {createClient}=await import('./assets/supabase-client-2.57.4.mjs');
-const URL='https://yuuagwxqhxiiybwjhome.supabase.co/rest/v1/gac_merch_products?select=id,name,description,price_cents,shipping_cents,sizes,image_path,published,category,price_pending,stock:gac_merch_stock(size,quantity)&published=eq.true&order=sort_order,created_at';
-const KEY='sb_publishable_iYZBPKMeGQlAnst_uXBsRA_V0UL4z8L';
-const checkoutAuth=createClient('https://yuuagwxqhxiiybwjhome.supabase.co',KEY);
+const URL='https://egrsgfukkramgbibqsbx.supabase.co/rest/v1/gac_merch_products?select=id,name,description,price_cents,shipping_cents,sizes,image_path,published,category,price_pending,stock:gac_merch_stock(size,quantity)&published=eq.true&order=sort_order,created_at';
+const KEY='sb_publishable_Vttu1L2cnuQhkrJw0V4rvA_ax4k1S7H';
+const checkoutAuth=createClient('https://egrsgfukkramgbibqsbx.supabase.co',KEY);
 const $=id=>document.getElementById(id),el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
 let products=[],cart=[],loaded=false,loading=null,previousFocus,checkout,cartHoldNoticeTimer=null;
 const dialog=$('merchCart'),items=$('merchCartItems'),status=$('merchStatus');

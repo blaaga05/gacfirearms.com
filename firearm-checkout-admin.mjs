@@ -1,0 +1,86 @@
+// Owner-only panel: firearm checkout orders (card holds), dealer verification, ATF list upload, open/close switch.
+// All permissions are enforced by the database and Edge Functions; this file only draws the screen.
+const money = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format((cents || 0) / 100);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const OPEN_STATES = ["authorized_pending_review", "capture_processing", "void_processing"];
+const LABEL = { authorized_pending_review: "Awaiting your review", capture_processing: "Charging…", void_processing: "Releasing hold…", captured: "Approved and charged", cancelled: "Cancelled / released", authorization_failed: "Hold failed", pending_authorization: "Buyer entering card" };
+
+export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status }) {
+  const panel = addAdmin("firearm-checkout", "Firearm checkout",
+    '<div class="card"><h2>Orders with a card hold</h2><p>Customers pay by card hold. Nothing is charged until you approve. Verify the receiving dealer first, then approve (charges the card) or deny (releases the hold).</p><button id="fcRefresh" type="button" class="secondary">Refresh</button><div id="fcOrders"></div></div>' +
+    '<div class="card"><h2>Checkout settings</h2><p id="fcSettings" role="status"></p><button id="fcToggle" type="button">…</button><h3>ATF dealer list</h3><p class="meta">Download the newest “Complete list of FFLs” from ATF each month, then choose the file here. It replaces the old list.</p><input id="fcFile" type="file" accept=".csv,text/csv"><button id="fcUpload" type="button" class="secondary">Upload ATF list</button><p id="fcUploadStatus" role="status"></p></div>');
+  const $ = (id) => panel.querySelector("#" + id);
+  let settings = null;
+
+  const rpc = async (name, args) => { const { data, error } = await client.rpc(name, args || {}); if (error) throw error; return data; };
+  const fn = async (body) => { const { data, error } = await client.functions.invoke("gac-firearm-checkout", { body }); if (data?.error) throw Error(data.error); if (error) { let m = error.message; try { const j = await error.context?.json?.(); if (j?.error) m = j.error; } catch { /* keep */ } throw Error(m); } return data; };
+
+  function orderCard(o) {
+    const card = el("div", undefined, "card"); card.style.margin = "12px 0";
+    card.append(el("strong", o.firearm_name + " · " + money(o.total_cents)), el("p", (LABEL[o.status] || o.status) + " · " + o.invoice_number, "meta"));
+    card.append(el("p", "Buyer: " + o.buyer_name + " · " + o.buyer_email + " · " + o.buyer_phone + " · lives in " + o.residence_state));
+    if (o.transfer_method === "destination_ffl") {
+      const ok = o.ffl_review_status === "verified";
+      card.append(el("p", "Ship to dealer: " + o.destination_ffl_name + ", " + o.destination_ffl_city + ", " + o.destination_ffl_state + " · " + o.destination_ffl_phone + " · License " + (o.destination_ffl_number || "n/a")));
+      card.append(el("p", (o.ffl_lookup_found ? "Found in ATF list." : "NOT found in ATF list: check the license yourself.") + " Dealer review: " + o.ffl_review_status + "." + (o.ffl_state_matches_residence === false ? " Note: dealer state differs from buyer's state." : ""), ok ? "" : "meta"));
+    } else card.append(el("p", "Local pickup"));
+    if (o.attention_note) card.append(el("p", "Note: " + o.attention_note, "meta"));
+    if (o.authorization_expires_at && o.status === "authorized_pending_review") card.append(el("p", "Hold must be captured by " + new Date(o.authorization_expires_at).toLocaleString(), "meta"));
+    if (o.status === "authorized_pending_review") {
+      const row = el("div"); row.style.cssText = "display:flex;gap:10px;flex-wrap:wrap";
+      if (o.transfer_method === "destination_ffl") {
+        const v = el("button", "Mark dealer verified"); v.type = "button"; v.className = "secondary"; v.disabled = o.ffl_review_status === "verified";
+        v.onclick = () => action(async () => { await rpc("gac_owner_firearm_checkout_order_review", { p_order: o.id, p_decision: "verified" }); await load(); status("Dealer marked verified."); });
+        const r = el("button", "Reject dealer"); r.type = "button"; r.className = "secondary";
+        r.onclick = () => action(async () => { await rpc("gac_owner_firearm_checkout_order_review", { p_order: o.id, p_decision: "rejected" }); await load(); status("Dealer rejected. Deny the order to release the hold."); });
+        row.append(v, r);
+      }
+      const a = el("button", "Approve and charge card"); a.type = "button"; a.disabled = o.transfer_method === "destination_ffl" && o.ffl_review_status !== "verified";
+      a.onclick = () => { if (!confirm("Charge " + money(o.total_cents) + " to the buyer's card now?")) return; action(async () => { const r2 = await fn({ action: "resolve", order: o.id, decision: "approve" }); await load(); status(r2.message); }); };
+      const d = el("button", "Deny and release hold"); d.type = "button"; d.className = "secondary";
+      d.onclick = () => { if (!confirm("Release the card hold and cancel this order?")) return; action(async () => { const r2 = await fn({ action: "resolve", order: o.id, decision: "deny" }); await load(); status(r2.message); }); };
+      row.append(a, d); card.append(row);
+    }
+    return card;
+  }
+  async function load() {
+    const [orders, s] = await Promise.all([rpc("gac_owner_firearm_checkout_orders"), rpc("gac_owner_firearm_checkout_settings")]);
+    settings = s; const list = $("fcOrders"); list.replaceChildren();
+    const shown = (orders || []).filter((o) => o.status !== "pending_authorization");
+    const open = shown.filter((o) => OPEN_STATES.includes(o.status)), done = shown.filter((o) => !OPEN_STATES.includes(o.status));
+    list.append(el("h3", "Needs your attention" + (open.length ? " (" + open.length + ")" : "")));
+    if (!open.length) list.append(el("p", "Nothing waiting for you.", "meta")); else for (const o of open) list.append(orderCard(o));
+    if (done.length) {
+      // Finished orders stay on record but are folded away so the screen stays short.
+      const fold = el("details"); fold.style.margin = "16px 0"; fold.append(el("summary", "Finished (" + done.length + ")"));
+      for (const o of done) {
+        const row = el("details"); row.style.cssText = "margin:8px 0;padding-left:12px";
+        row.append(el("summary", (LABEL[o.status] || o.status) + " · " + money(o.total_cents) + " · " + o.invoice_number));
+        row.append(orderCard(o)); fold.append(row);
+      }
+      list.append(fold);
+    }
+    $("fcSettings").textContent = "Online checkout is " + (s.enabled ? "OPEN" : "CLOSED") + ". Accepted dealer license types: " + s.accepted_ffl_types.join(", ") + ". Card hold window: " + s.authorization_window_days + " days. ATF dealers loaded: " + s.directory_count + (s.directory_loaded_at ? " (" + new Date(s.directory_loaded_at).toLocaleDateString() + ")" : "") + ". Tax destinations: " + s.tax_rate_count + ".";
+    $("fcToggle").textContent = s.enabled ? "Close online checkout" : "Open online checkout";
+  }
+  $("fcRefresh").onclick = () => action(load);
+  $("fcToggle").onclick = () => action(async () => {
+    const open = !settings.enabled;
+    if (open && !confirm("Open firearm checkout to customers?")) return;
+    await rpc("gac_owner_set_firearm_checkout", { p_enabled: open }); await load(); status(open ? "Checkout is open." : "Checkout is closed.");
+  });
+  $("fcUpload").onclick = () => action(async () => {
+    const file = $("fcFile").files[0]; if (!file) throw Error("Choose the ATF CSV file first.");
+    if (file.size > 20 * 1024 * 1024) throw Error("That file is too large.");
+    $("fcUploadStatus").textContent = "Uploading… this can take up to a minute.";
+    const csv = await file.text();
+    if (!csv.length) throw Error("That file read as empty (" + file.size + " bytes). If it is in a cloud folder, download it to this computer first, then choose it again.");
+    const { data, error } = await client.functions.invoke("gac-ffl-directory-import", { body: new Blob([csv], { type: "text/csv" }) });
+    if (error) { let msg = ""; try { msg = (await error.context.json()).error || ""; } catch (_) {} throw Error((msg || "Upload failed") + " The old list was kept."); }
+    if (data?.error) throw Error(data.error);
+    $("fcUploadStatus").textContent = "Loaded " + data.loaded + " licenses" + (data.removed ? "; removed " + data.removed + " old ones" : "") + ".";
+    await load();
+  });
+  load().catch(() => {});
+  return { refresh: load };
+}

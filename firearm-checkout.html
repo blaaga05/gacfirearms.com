@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0b0e0d"><title>Firearm checkout | Gassett Arms Company</title>
+<link rel="icon" href="assets/gac-mark.png" type="image/png"><link rel="stylesheet" href="firearm-checkout.css?v=1"></head>
+<body>
+<div id="testBanner" class="testbanner" hidden>TEST MODE: Payment Sandbox. No real card is charged.</div>
+<div class="top"><a href="firearms.html" aria-label="Back to firearms"><img src="assets/gac-mark-transparent.svg" alt="Gassett Arms Company"></a><a href="firearms.html">← Back to firearms</a></div>
+<main>
+  <div class="eyebrow">Secure checkout</div><h1>Complete your firearm order</h1>
+  <p id="blocked" class="notice" hidden></p>
+  <div id="app" class="layout" hidden>
+    <form id="form" novalidate>
+      <section class="panel"><h2><span class="step">1</span>Your details</h2>
+        <label for="name">Full name</label><input id="name" autocomplete="name" required maxlength="160">
+        <label for="email">Email</label><input id="email" type="email" autocomplete="email" required maxlength="254">
+        <label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel" required maxlength="40">
+        <div class="row"><div><label for="residence">State you live in</label><input id="residence" maxlength="2" placeholder="GA" required autocomplete="address-level1"></div>
+        <div><label for="taxDest">Sales tax destination</label><select id="taxDest" required></select></div></div>
+      </section>
+      <section class="panel"><h2><span class="step">2</span>How will you receive it?</h2>
+        <label class="check"><input type="radio" name="method" value="destination_ffl" id="mFfl"><span><strong>Ship to my licensed dealer (FFL)</strong><br><span class="meta">We ship to the dealer. You complete your background check there.</span></span></label>
+        <label class="check"><input type="radio" name="method" value="local_pickup" id="mPickup"><span><strong>Pick up at Gassett Arms (Georgia)</strong></span></label>
+        <div id="fflBox" hidden>
+          <label for="fflNumber">Dealer's FFL license number</label>
+          <div class="row"><input id="fflNumber" placeholder="1-58-153-07-9K-24723" maxlength="40" autocomplete="off"><button id="fflCheck" class="secondary" type="button">Look up</button></div>
+          <p id="fflResult" class="meta" role="status" aria-live="polite"></p>
+          <div id="fflManual" hidden>
+            <p class="notice">We could not find that number in the ATF list. Enter your dealer's details. GAC will verify the license before your card is charged.</p>
+            <label for="fflName">Dealer business name</label><input id="fflName" maxlength="160">
+            <label for="fflCity">City</label><input id="fflCity" maxlength="100">
+            <label for="fflState">State</label><input id="fflState" maxlength="2" placeholder="GA">
+          </div>
+          <div id="fflPhoneBox" hidden><label for="fflPhone">Dealer phone</label><input id="fflPhone" type="tel" maxlength="40"></div>
+          <label for="fflEmail">Dealer email (optional)</label><input id="fflEmail" type="email" maxlength="254">
+        </div>
+      </section>
+      <section class="panel"><h2><span class="step">3</span>Confirm and place a card hold</h2>
+        <label class="check"><input id="eligible" type="checkbox"><span>I believe I am legally eligible to buy and receive this firearm.</span></label>
+        <label class="check"><input id="ack" type="checkbox"><span>I understand my card is only <strong>held</strong> now. GAC reviews the order and my dealer's license, then charges the card only if approved. If it is not approved, the hold is released.</span></label>
+        <button id="submit" class="primary" type="submit">Continue to secure card entry</button>
+        <p id="msg" class="bad" role="alert" aria-live="assertive"></p>
+      </section>
+    </form>
+    <aside class="summary"><section class="panel" id="summary"></section>
+      <section class="panel"><h2>What happens next</h2><ol class="steps"><li>You enter your card. It is held, not charged.</li><li>GAC verifies your dealer and the item.</li><li>We charge your card and ship to your dealer. If we cannot approve it, the hold is released.</li></ol></section></aside>
+  </div>
+</main>
+<script type="module" src="firearm-checkout.mjs?v=1"></script>
+</body></html>
