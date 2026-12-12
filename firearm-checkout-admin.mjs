@@ -5,7 +5,7 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const OPEN_STATES = ["authorized_pending_review", "capture_processing", "void_processing"];
 const LABEL = { authorized_pending_review: "Awaiting your review", capture_processing: "Charging…", void_processing: "Releasing hold…", captured: "Approved and charged", cancelled: "Cancelled / released", authorization_failed: "Hold failed", pending_authorization: "Buyer entering card" };
 
-export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status }) {
+export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, onCount = () => {} }) {
   const panel = addAdmin("firearm-checkout", "Firearm checkout",
     '<div class="card"><h2>Orders with a card hold</h2><p>Customers pay by card hold. Nothing is charged until you approve. Verify the receiving dealer first, then approve (charges the card) or deny (releases the hold).</p><button id="fcRefresh" type="button" class="secondary">Refresh</button><div id="fcOrders"></div></div>' +
     '<div class="card"><h2>Checkout settings</h2><p id="fcSettings" role="status"></p><button id="fcToggle" type="button">…</button><h3>ATF dealer list</h3><p class="meta">Download the newest “Complete list of FFLs” from ATF each month, then choose the file here. It replaces the old list.</p><input id="fcFile" type="file" accept=".csv,text/csv"><button id="fcUpload" type="button" class="secondary">Upload ATF list</button><p id="fcUploadStatus" role="status"></p></div>');
@@ -48,6 +48,7 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status }) 
     settings = s; const list = $("fcOrders"); list.replaceChildren();
     const shown = (orders || []).filter((o) => o.status !== "pending_authorization");
     const open = shown.filter((o) => OPEN_STATES.includes(o.status)), done = shown.filter((o) => !OPEN_STATES.includes(o.status));
+    onCount(open.filter((o) => o.status === "authorized_pending_review").length);
     list.append(el("h3", "Needs your attention" + (open.length ? " (" + open.length + ")" : "")));
     if (!open.length) list.append(el("p", "Nothing waiting for you.", "meta")); else for (const o of open) list.append(orderCard(o));
     if (done.length) {
@@ -81,6 +82,11 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status }) 
     $("fcUploadStatus").textContent = "Loaded " + data.loaded + " licenses" + (data.removed ? "; removed " + data.removed + " old ones" : "") + ".";
     await load();
   });
-  load().catch(() => {});
-  return { refresh: load };
+  let owner = false;
+  return {
+    refresh: load,
+    refreshIndicator: () => (owner ? load() : Promise.resolve()),
+    sync(isOwner) { owner = !!isOwner; return owner ? load() : Promise.resolve(); },
+    clear() { owner = false; onCount(0); $("fcOrders").replaceChildren(); }
+  };
 }
