@@ -1,11 +1,11 @@
 import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-reference';
-import {mountAdminNavigation} from './admin-navigation.mjs?v=20261212-firearm-panel';
+import {mountAdminNavigation} from './admin-navigation.mjs?v=20261212-controls';
 import {mountMerchAdmin} from './merch-admin.mjs?v=20261114-decrease-stock';
-import {mountFirearmAdmin} from './firearm-admin.mjs?v=20261021-order-indicators';
-import {mountFirearmCheckoutAdmin} from './firearm-checkout-admin.mjs?v=20261212-attn';
+import {mountFirearmAdmin} from './firearm-admin.mjs?v=20261212-movable';
+import {mountFirearmCheckoutAdmin} from './firearm-checkout-admin.mjs?v=20261212-controls';
 import {mountAdminAttention} from './admin-attention.mjs?v=1';
 import {mountStoreOrdersAdmin} from './store-orders-admin.mjs?v=20261028-ak-reference';
-import {mountHostedCheckout} from './hosted-checkout.mjs?v=20261127-clear-stale-decline';
+import {mountHostedCheckout} from './hosted-checkout.mjs?v=20261212-controls';
 import {mountManualAssignment} from './manual-assignment.mjs?v=20261110-closed-free-collections';
 import {mountAdminAnnouncements} from './admin-announcements.mjs?v=20261125-push-announcements';
 import {mountMemberPresence} from './owner-presence.mjs?v=20261125-first-mission-ranks';
@@ -255,10 +255,11 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  // Retire saved-card navigation after the copy scan to preserve existing text keys.
  const billingButton=nav.querySelector('button[data-panel="billing"]');for(const x of [...panels.billing.querySelectorAll('[data-copy]'),billingButton])if(x?.dataset.copy)delete copyDefaults[x.dataset.copy];panels.billing.remove();delete panels.billing;billingButton?.remove();
  // Payment setup mounts after copy scanning so saved website text keys stay stable.
+ addAdmin('checkoutControls','Checkout controls','<div class="card"><h2>Checkout controls</h2><p>Every checkout on/off switch and the firearm shipping and tax settings, in one place.</p><div id="checkoutControlsMount" class="payment-workspace"></div></div>');
  addAdmin('payments','Payments','<div class="card payments-card"><h2>Payments</h2><div id="paymentWorkspace" class="payment-workspace"></div><details class="payment-connection-tools"><summary>Connection &amp; hosted form checks</summary><p class="small">Check Authorize.net without making a charge.</p><button id="checkPaymentConnection" type="button" class="secondary">Check connection</button><p id="paymentConnectionStatus" role="status" aria-live="polite"></p></details></div>');
  $('checkPaymentConnection').onclick=()=>action(async()=>{if(!owner)throw Error('Owner access required');const current=profile?.user_id;$('paymentConnectionStatus').textContent='Checking securely…';const {data,error}=await client.functions.invoke('gac-payment-check',{body:{}});if(!owner||profile?.user_id!==current)return;if(error){$('paymentConnectionStatus').textContent='Connection check could not finish. Please sign in again and retry.';throw Error('Payment connection check failed.');}$('paymentConnectionStatus').textContent=data.message||data.error||'Connection check finished.';});
  const diagnoseButton=el('button','Check hosted payment form');diagnoseButton.type='button';diagnoseButton.className='secondary';$('checkPaymentConnection').after(diagnoseButton);$('paymentConnectionStatus').style.whiteSpace='pre-wrap';diagnoseButton.onclick=()=>action(async()=>{if(!owner)throw Error('Owner access required');const current=profile?.user_id;$('paymentConnectionStatus').textContent='Comparing hosted form requests securely…';const {data,error}=await client.functions.invoke('gac-payment-check',{body:{action:'diagnose'}});if(!owner||profile?.user_id!==current)return;$('paymentConnectionStatus').textContent=error?'Diagnostic could not finish. Please retry.':data.message||data.error||'Diagnostic completed.';});
- paymentUI=mountHostedCheckout({client,mount:adminPanels.payments.querySelector('#paymentWorkspace'),action,status,refresh,onCheckoutChanged:updateCheckout,openMember:id=>action(async()=>{const m=memberList.find(m=>m.user_id===id);if(!m)throw Error('Refresh the member list and try again.');openMember(m);}),messageMember:id=>action(async()=>{show('messages');await messageUI.openMember(id);})});
+ paymentUI=mountHostedCheckout({client,mount:adminPanels.payments.querySelector('#paymentWorkspace'),controlsMount:adminPanels.checkoutControls.querySelector('#checkoutControlsMount'),action,status,refresh,onCheckoutChanged:updateCheckout,openMember:id=>action(async()=>{const m=memberList.find(m=>m.user_id===id);if(!m)throw Error('Refresh the member list and try again.');openMember(m);}),messageMember:id=>action(async()=>{show('messages');await messageUI.openMember(id);})});
  presence=mountMemberPresence({client,mount:member});
  sharedNotice=mountSharedRecognition();
  const holdLabel=el('label','Unpaid number hold duration (minutes)');holdLabel.htmlFor='holdMinutes';const holdInput=document.createElement('input');holdInput.id='holdMinutes';holdInput.type='number';holdInput.min='1';holdInput.max='60';holdInput.step='1';holdInput.required=true;holdInput.value='10';const holdHelp=el('p','Choose 1–60 minutes. This applies to new holds; existing holds keep their expiry. Holds always end by recognition time.');holdHelp.className='small';$('wheelForm').querySelector('label[for="wheelSchedule"]').before(holdLabel,holdInput,holdHelp);
@@ -355,6 +356,7 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  attention=mountAdminAttention({addAdmin,onJump:key=>{show('admin');showAdmin(key);}});merchAdmin=mountMerchAdmin({client,addAdmin,action,status});
  firearmAdmin=mountFirearmAdmin({client,addAdmin,action,status,onNewOrders:count=>{adminNavigation?.setIndicator('firearms',count,'firearm requests');attention?.set('firearmRequests',count);}});
  firearmCheckoutAdmin=mountFirearmCheckoutAdmin({client,addAdmin,action,status,onCount:count=>{adminNavigation?.setIndicator('firearm-checkout',count,'firearm orders awaiting review');attention?.set('firearmHolds',count);}});
+ {const host=adminPanels.checkoutControls.querySelector('.card');for(const node of [document.getElementById('firearmShippingCents')?.closest('.card'),document.getElementById('fcControlsCard')])if(node)host.after(node);}
  storeOrdersAdmin=mountStoreOrdersAdmin({client,addAdmin,action,status,onNewOrders:count=>{adminNavigation?.setIndicator('storeOrders',count,'merchandise orders or payment reviews');attention?.set('storeOrders',count);}});
  adminNavigation=mountAdminNavigation({admin,nav:adminNav,menu:ownerMenuItems,panels:adminPanels,onSelect:key=>{show('admin');showAdmin(key);}})
  for(const x of admin.querySelectorAll('[data-copy]'))delete x.dataset.copy;

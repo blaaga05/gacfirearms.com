@@ -1,4 +1,4 @@
-const $=(root,id)=>root.querySelector("#"+id);
+const $=(root,id)=>root.querySelector("#"+id)||document.getElementById(id);
 const money=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 const text=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node};
 
