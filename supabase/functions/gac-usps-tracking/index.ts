@@ -7,7 +7,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const SITE_ORIGIN = (Deno.env.get("GAC_SITE_ORIGIN") || "https://gacfirearms.com").replace(/\/+$/, "");
 const USPS = "https://apis.usps.com";
 const MAX_PER_RUN = 25;
-// Tracking 3.0 is closed to new users; Tracking 3.2 is served under v3r2.
 // Barcode numbers can carry a 420+ZIP routing prefix (34 or 31 digits); USPS wants the last 22 digits.
 const clean = (n: string) => { const d = n.replace(/\s+/g, ""); return /^420\d{31}$|^420\d{27}$/.test(d) ? d.slice(-22) : d; };
 
@@ -54,19 +53,18 @@ Deno.serve(async (req: Request) => {
     const token = (await tokenRes.json()).access_token;
     if (!token) return reply({ error: "USPS did not return an access token." }, 502);
 
-    const PATHS = Deno.env.get("USPS_TRACKING_PATH") ? [Deno.env.get("USPS_TRACKING_PATH")!] : ["/tracking/v3r2/tracking/", "/tracking/v3r2/"];
-    let pathIndex = 0;
+    // Tracking 3.2: POST /tracking/v3r2/tracking with a JSON array of { trackingNumber } (up to 35 per request).
     const lookup = async (num: string) => {
-      let r: Response, j: Record<string, unknown> = {};
-      for (; ; pathIndex++) {
-        r = await fetch(USPS + PATHS[pathIndex] + encodeURIComponent(clean(num)) + "?expand=SUMMARY", { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
-        j = {}; try { j = await r.json(); } catch { /* not json */ }
-        const noPath = r.status === 400 && /No API path found/i.test(JSON.stringify(j));
-        if (noPath && pathIndex < PATHS.length - 1) continue;
-        break;
-      }
-      if (!r.ok) return { ok: false, http: r.status, message: String((j as { error?: { message?: string } }).error?.message || (j as { message?: string }).message || "").slice(0, 300) };
-      const category = String(j.statusCategory || ""), summary = String(j.statusSummary || j.status || "");
+      const r = await fetch(USPS + "/tracking/v3r2/tracking", {
+        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify([{ trackingNumber: clean(num) }]), signal: AbortSignal.timeout(15000),
+      });
+      let j: unknown = null; try { j = await r.json(); } catch { /* not json */ }
+      const first = (Array.isArray(j) ? j[0] : j) as Record<string, unknown> | null;
+      const errOf = (o: Record<string, unknown> | null) => String(((o?.error as { message?: string } | undefined)?.message) || (o as { message?: string } | null)?.message || "").slice(0, 300);
+      if (!r.ok) return { ok: false, http: r.status, message: errOf(first) };
+      if (first && first.statusCode && String(first.statusCode) !== "200") return { ok: false, http: Number(first.statusCode) || 404, message: errOf(first) || "USPS has no tracking record for that number yet." };
+      const category = String(first?.statusCategory || ""), summary = String(first?.statusSummary || first?.status || "");
       return { ok: true, category, summary, delivered: /^delivered$/i.test(category) };
     };
 
