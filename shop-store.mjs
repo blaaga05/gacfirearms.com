@@ -190,7 +190,7 @@ function refreshFilters(){
   $("wrapType").hidden=chip!=="firearms";
   updateFilterLabel();
 }
-function updateFilterLabel(){const n=["shopType","shopBrand","shopCaliber","shopCondition","shopPrice"].filter(id=>$(id).value).length;$("shopFilterToggle").textContent=n?"Filter ("+n+")":"Filter"}
+function updateFilterLabel(){const n=["shopType","shopBrand","shopCaliber","shopCondition","shopPrice"].filter(id=>$(id).value).length;const t=$("shopFilterToggle");t.textContent=n?"Filter ("+n+")":"Filter";t.dataset.active=String(n>0)}
 function setFilterPanel(open){$("shopFilterPanel").hidden=!open;$("shopFilterToggle").setAttribute("aria-expanded",String(open))}
 $("shopFilterToggle").onclick=()=>setFilterPanel($("shopFilterPanel").hidden);
 // Picking a filter option closes the panel so the results are right there; the button shows the count, e.g. "Filter (1)".
