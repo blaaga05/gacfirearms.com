@@ -106,6 +106,11 @@ function card(i){
     const status=make("p","");status.className="add-status";status.setAttribute("role","status");
     const b=make("button","Add to cart");b.type="button";
     if(p.price_pending){b.disabled=true;b.textContent="Coming soon"}
+    else{
+      // Sold-out options cannot be added; the button follows the chosen size.
+      const sync=()=>{const out=stockFor(p,sel?sel.value:sizes[0])===0;b.disabled=out;b.textContent=out?"Out of stock":"Add to cart";b.style.cssText=out?"background:#303633;color:#aab3ad;opacity:.72;cursor:not-allowed":"";if(out)status.textContent="This option is out of stock."};
+      sync();if(sel)sel.addEventListener("change",()=>{status.textContent="";sync()});
+    }
     b.onclick=()=>{
       try{
         const size=sel?sel.value:sizes[0];
