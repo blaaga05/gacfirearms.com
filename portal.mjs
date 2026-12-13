@@ -7,7 +7,7 @@ import {mountAdminAttention} from './admin-attention.mjs?v=2';
 import {mountCollectionTabs} from './collection-tabs.mjs?v=3';
 import {mountPaymentTabs} from './payments-tabs.mjs?v=2';
 import {mountMerchStock} from './merch-stock.mjs?v=2';
-import {mountSimpleTabs} from './simple-tabs.mjs?v=2';
+import {mountSimpleTabs} from './simple-tabs.mjs?v=3';
 import {mountStoreOrdersAdmin} from './store-orders-admin.mjs?v=20261212-link';
 import {mountHostedCheckout} from './hosted-checkout.mjs?v=20261212-controls';
 import {mountManualAssignment} from './manual-assignment.mjs?v=20261212-tabs5';
@@ -395,5 +395,6 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  showAdmin(ownerPanel);
  showAdmin(ownerPanel);
  prof.append($('newPassword'));
- return {sync,clear,copyDefaults,applyCopy,openProfile(){show('profile')},enforce(){paymentUI?.enforce?.();for(const b of document.querySelectorAll('[data-locked]'))b.disabled=true;manualAssignment?.enforce();updateCheckout();$('randomNumber').disabled=!holds?.availableNumbers().length;holds?.enforce();messageUI?.enforce();$('archivePrevious').disabled=archivePage===0;$('archiveNext').disabled=archivePage>=Math.max(1,Math.ceil(archiveMatches().length/5))-1}};
+ let profileTabs=null;{const wrap=()=>{const d=document.createElement('div');return d};const profileWrap=wrap(),notifyWrap=wrap(),passwordWrap=wrap();for(const n of [...prof.children]){if(n.id==='profile')profileWrap.append(n);else if(n.id==='newPassword')passwordWrap.append(n);else notifyWrap.append(n);}prof.append(profileWrap,notifyWrap,passwordWrap);profileTabs=mountSimpleTabs({panel:prof,variant:'member',tabs:[['details','Profile',[profileWrap]],['notifications','Notifications',[notifyWrap]],['password','Password',[passwordWrap]]]});}
+ return {sync,clear,copyDefaults,applyCopy,openProfile(tab){show('profile');if(tab)profileTabs?.select(tab)},enforce(){paymentUI?.enforce?.();for(const b of document.querySelectorAll('[data-locked]'))b.disabled=true;manualAssignment?.enforce();updateCheckout();$('randomNumber').disabled=!holds?.availableNumbers().length;holds?.enforce();messageUI?.enforce();$('archivePrevious').disabled=archivePage===0;$('archiveNext').disabled=archivePage>=Math.max(1,Math.ceil(archiveMatches().length/5))-1}};
 }
