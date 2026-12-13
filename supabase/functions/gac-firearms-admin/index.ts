@@ -131,7 +131,7 @@ Deno.serve(async (req: Request) => {
             published: available ? Boolean(existingById.get(x.id)?.published) : false,
             synced_at: syncedAt,
           };
-        });
+        }).filter((r) => r.is_available); // only in-stock firearms; disposed/sold ones are not imported
         if (!rows.length) continue;
         await db(TABLE + "?on_conflict=fastbound_item_id", {
           method: "POST",
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.action === "list") {
-      const items = await db(TABLE + "?select=" + encodeURIComponent(columns) + "&order=manufacturer.asc,model.asc");
+      const items = await db(TABLE + "?select=" + encodeURIComponent(columns) + "&is_available=eq.true&order=manufacturer.asc,model.asc");
       return reply({ items });
     }
     if (body.action === "orders") {
