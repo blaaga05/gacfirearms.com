@@ -34,7 +34,7 @@ async function init() {
     item = await callCheckout({ action: "item", id });
   } catch (e) { return block(e.status === 404 ? "This firearm is no longer available." : "Checkout is unavailable right now. Please try again shortly."); }
   if (item.item_class === "sot_nfa") return block("This item needs a manual review. Please contact GAC to order it.");
-  if (item.busy) return block("Another buyer is checking out with this firearm right now. Please check back soon.");
+  if (item.busy) return block("This firearm has a pending sale. Please check back soon.");
   for (const [i, r] of item.tax_rates.entries()) { const o = el("option", r.state + " · " + r.jurisdiction); o.value = String(i); $("taxDest").append(o); }
   if (item.item_class === "pickup_only") { $("mFfl").disabled = true; $("mPickup").checked = true; }
   if (item.item_class === "ffl_only") { $("mPickup").disabled = true; $("mFfl").checked = true; }

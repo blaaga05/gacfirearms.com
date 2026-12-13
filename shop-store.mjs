@@ -25,7 +25,7 @@ function norm(){
   for(const p of products)out.push({kind:"merch",id:p.id,cat:["accessories","optics"].includes(p.category)?p.category:"merch",name:p.name,brand:"",caliber:"",condition:"",meta:(p.sizes?.length>1?"Sizes: "+p.sizes.join(", "):""),cents:p.price_pending?null:p.price_cents,desc:p.description||"",photo:p.image_path||"",raw:p});
   return out;
 }
-let firearms=[];
+let firearms=[],pendingIds=new Set();
 function fillSelect(id,values){const s=$(id),first=s.options[0];s.replaceChildren(first);for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b)))s.append(new Option(v,v))}
 function priceOk(cents,range){
   if(!range)return true;if(cents===null)return false;
@@ -58,6 +58,7 @@ function renderCart(){
     for(const i of fl){
       const {row,actions}=cartLine(i.name,i.meta,i.cents);
       const rm=make("button","Remove");rm.type="button";rm.className="link-btn";rm.onclick=()=>{saveFirearmCart(readFirearmCart().filter(x=>x!==i.id));updateBadge();renderCart();render()};
+      if(pendingIds.has(i.id)){const pn=make("span","Pending sale");pn.className="meta";actions.append(rm,pn);g.append(row);continue}
       const go=make("a","Checkout");go.className="cart-go";go.href="firearm-checkout.html?item="+encodeURIComponent(i.id);
       actions.append(rm,go);g.append(row);
     }
@@ -89,7 +90,8 @@ function card(i){
   if(i.kind==="firearm"){
     const b=make("button","Add to cart");b.type="button";b.setAttribute("aria-label","Add "+i.name+" to cart");
     const st=make("p","");st.className="add-status";st.setAttribute("role","status");
-    if(checkoutOpen){
+    if(pendingIds.has(i.id)){b.disabled=true;b.textContent="Pending sale";b.style.cssText="background:#2c2a1f;color:#d9c488;border:1px solid #7d6a3c;cursor:not-allowed"}
+    else if(checkoutOpen){
       b.onclick=()=>{
         const ids=readFirearmCart();
         if(ids.includes(i.id)){st.textContent="Already in your cart. ";}
@@ -133,12 +135,14 @@ function buildChips(){
 }
 async function get(path,opts={}){const r=await fetch(BASE+path,{headers:{apikey:KEY,Accept:"application/json",...(opts.headers||{})},method:opts.method||"GET",body:opts.body,cache:"no-store",signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
 async function load(){
-  const [avail,fire,merch]=await Promise.allSettled([
+  const [avail,fire,pend,merch]=await Promise.allSettled([
     get("/functions/v1/gac-firearm-checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"availability"})}),
     get("/rest/v1/gac_firearm_catalog?select=id,manufacturer,model,caliber,firearm_type,condition,price_cents,public_description,photo_path&order=manufacturer.asc,model.asc"),
+    get("/rest/v1/rpc/gac_firearm_pending_ids",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}),
     get("/rest/v1/gac_merch_products?select=id,name,description,price_cents,shipping_cents,sizes,image_path,published,category,price_pending,stock:gac_merch_stock(size,quantity)&published=eq.true&order=sort_order,created_at")
   ]);
   checkoutOpen=avail.status==="fulfilled"&&avail.value?.enabled===true;
+  pendingIds=new Set(pend.status==="fulfilled"&&Array.isArray(pend.value)?pend.value:[]);
   firearms=fire.status==="fulfilled"&&Array.isArray(fire.value)?fire.value:[];
   products=merch.status==="fulfilled"&&Array.isArray(merch.value)?merch.value:[];
   if(fire.status==="rejected"&&merch.status==="rejected"){const g=$("shopGrid");g.replaceChildren(make("p","The shop could not load. Please refresh or contact GAC."));g.firstChild.className="empty";return}
