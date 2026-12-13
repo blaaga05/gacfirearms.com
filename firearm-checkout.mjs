@@ -30,10 +30,10 @@ async function init() {
   if (!/^[a-f\d-]{36}$/i.test(id || "")) return block("Choose a firearm from the Firearms page to check out.");
   try {
     const open = await callCheckout({ action: "availability" });
-    if (!open.enabled) return block("Online firearm checkout is not open yet. Use “Request order review” on the Firearms page.");
+    if (!open.enabled) return block("Online firearm checkout is not open yet. Please contact GAC.");
     item = await callCheckout({ action: "item", id });
   } catch (e) { return block(e.status === 404 ? "This firearm is no longer available." : "Checkout is unavailable right now. Please try again shortly."); }
-  if (item.item_class === "sot_nfa") return block("This item needs a manual review. Please use “Request order review” on the Firearms page.");
+  if (item.item_class === "sot_nfa") return block("This item needs a manual review. Please contact GAC to order it.");
   if (item.busy) return block("Another buyer is checking out with this firearm right now. Please check back soon.");
   for (const [i, r] of item.tax_rates.entries()) { const o = el("option", r.state + " · " + r.jurisdiction); o.value = String(i); $("taxDest").append(o); }
   if (item.item_class === "pickup_only") { $("mFfl").disabled = true; $("mPickup").checked = true; }
