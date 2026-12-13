@@ -136,6 +136,7 @@ async function load(){
   items=norm();
   if(!items.some(i=>i.cat===chip)){const first=CHIPS.find(([k])=>items.some(i=>i.cat===k));if(first)chip=first[0]}
   buildChips();refreshFilters();render();updateBadge();
+  if(new URLSearchParams(location.search).get("cart")==="1")openCart();
 }
 function clearFilters(){for(const id of ["shopType","shopBrand","shopCaliber","shopCondition","shopPrice"])$(id).value=""}
 function refreshFilters(){
