@@ -113,7 +113,7 @@ async function init() {
   for (const [label, pick] of SPEC_ROWS) { const v = pick(f); if (v === undefined || v === null || String(v).trim() === "") continue; table.append(make("dt", label), make("dd", String(v))); }
   if (Array.isArray(f.restricted_states) && f.restricted_states.length) table.append(make("dt", "Restricted states"), make("dd", f.restricted_states.join(", ")));
   specs.append(table); sections.push(specs);
-  const how = make("section", undefined, "fd-section notice"); how.append(make("h2", "How buying works"));
+  const how = make("details", undefined, "fd-section howto"); how.append(make("summary", "How buying works"));
   how.append(make("p", "Firearms ship to your licensed dealer (or local pickup at GAC). Checkout places a hold on your card. Nothing is charged until GAC confirms availability and your dealer, then approves your order. If it can't be approved, the hold is released."));
   sections.push(how);
   host.replaceChildren(back, top, ...sections);
