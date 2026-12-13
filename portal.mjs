@@ -277,10 +277,10 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  paymentUI=mountHostedCheckout({client,mount:adminPanels.payments.querySelector('#paymentWorkspace'),controlsMount:adminPanels.checkoutControls.querySelector('#checkoutControlsMount'),action,status,refresh,onCheckoutChanged:updateCheckout,openMember:id=>action(async()=>{const m=memberList.find(m=>m.user_id===id);if(!m)throw Error('Refresh the member list and try again.');openMember(m);}),messageMember:id=>action(async()=>{show('messages');await messageUI.openMember(id);})});
  mountPaymentTabs({workspace:adminPanels.payments.querySelector('#paymentWorkspace'),card:adminPanels.payments.querySelector('.payments-card')});
  presence=mountMemberPresence({client,mount:member});{const rows=$('memberTabRows'),bar=member.querySelector('.owner-online-bar');if(rows&&bar)bar.after(rows)}
- {const om=$('ownerMenu'),pn=$('ownerNavItems');if(om&&pn){const t=el('button','');t.type='button';t.className='owner-toggle';t.setAttribute('aria-controls','ownerNavItems');om.prepend(t);const KEY='gac-owner-menu-open',wide=()=>matchMedia('(min-width:761px)').matches;let open=wide();try{const v=localStorage.getItem(KEY);if(v!==null)open=v==='1'}catch{}
+ {const om=$('ownerMenu'),pn=$('ownerNavItems');if(om&&pn){const t=el('button','');t.type='button';t.className='owner-toggle';t.setAttribute('aria-controls','ownerNavItems');om.prepend(t);const KEY='gac-owner-menu-open',wide=()=>matchMedia('(min-width:761px)').matches;let open=false;
   const current=()=>{const a=pn.querySelector('.admin-menu-link.active');return a?(a.dataset.panelLabel||a.textContent.trim()):''};
   const paint=()=>{om.classList.toggle('collapsed',!open);t.setAttribute('aria-expanded',String(open));const c=current();t.textContent='Owner menu'+(c?' · '+c:'')+(open?'  ▴':'  ▾')};
-  const set=v=>{open=v;try{localStorage.setItem(KEY,v?'1':'0')}catch{}paint()};
+  const set=v=>{open=v;paint()};
   t.onclick=()=>set(!open);
   pn.addEventListener('click',e=>{if(e.target.closest('.admin-menu-link')){open=false;paint()}});
   new MutationObserver(paint).observe(pn,{attributes:true,subtree:true,attributeFilter:['class']});paint()}}
