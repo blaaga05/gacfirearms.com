@@ -65,7 +65,9 @@ Deno.serve(async (req: Request) => {
         await r.body?.cancel();
         throw new Error("Database request failed (" + r.status + ")");
       }
-      return r.status === 204 ? null : await r.json();
+      // "return=minimal" writes come back with an empty body (201/200), so only parse when there is content.
+      const text = await r.text();
+      return text ? JSON.parse(text) : null;
     };
 
     if (body.action === "sync") {
