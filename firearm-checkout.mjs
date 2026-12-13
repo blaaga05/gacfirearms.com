@@ -63,7 +63,7 @@ async function lookup() {
     const r = await callCheckout({ action: "lookup_ffl", number });
     ffl.checked = true;
     if (!r.found) { out.textContent = "Not found in the ATF list."; out.className = "warn"; $("fflManual").hidden = false; $("fflPhoneBox").hidden = false; ffl.found = false; ffl.accepted = true; refreshQuote(); return; }
-    ffl.found = true; ffl.accepted = r.accepted; ffl.phoneOnFile = r.phone_on_file;
+    ffl.found = true; ffl.accepted = r.accepted; ffl.phoneOnFile = r.phone_on_file; ffl.state = String(r.state || "").toUpperCase();
     if (!r.accepted) { out.textContent = "✕ " + r.name + " (" + r.city + ", " + r.state + ") holds a license type we cannot ship to here."; out.className = "bad"; return; }
     out.textContent = "✓ Verified: " + r.name + " · " + r.city + ", " + r.state; out.className = "ok";
     $("fflPhoneBox").hidden = r.phone_on_file; refreshQuote();
@@ -88,6 +88,11 @@ $("form").addEventListener("submit", async (event) => {
     if (!need(!( !ffl.found || !ffl.phoneOnFile ) || $("fflPhone").value.trim(), "Enter the dealer's phone number.")) return;
   }
   if (!need($("eligible").checked && $("ack").checked, "Please check both confirmations.")) return;
+  // States this gun can't ship to (also enforced by the server).
+  const blocked = Array.isArray(item.restricted_states) ? item.restricted_states : [];
+  const home = $("residence").value.trim().toUpperCase(), dealerState = isFfl ? (ffl.found ? ffl.state : $("fflState").value.trim().toUpperCase()) : "";
+  if (!need(!blocked.includes(home), "Sorry, this firearm can't be sold to residents of " + home + ".")) return;
+  if (!need(!dealerState || !blocked.includes(dealerState), "Sorry, this firearm can't be shipped to a dealer in " + dealerState + ".")) return;
   btn.disabled = true; btn.textContent = "Opening secure card entry…";
   const bytes = crypto.getRandomValues(new Uint8Array(32)), access = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
   // Retrying (e.g. after a declined card): release this browser's previous unfinished attempt for this firearm first.

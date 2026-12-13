@@ -3,8 +3,11 @@ const money=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD
 const text=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node};
 
 export function mountFirearmAdmin({client,addAdmin,action,status,onNewOrders=()=>{}}){
-  const panel=addAdmin("firearms","Firearm inventory",'<div class="card"><h2>Firearm order requests</h2><p>Requests are not paid orders or inventory reservations. Review the transfer details and contact the customer directly.</p><button id="firearmOrdersRefresh" type="button" class="secondary">Refresh requests</button><div id="firearmOrders"></div></div><div class="card"><h2>Serialized firearms</h2><p>Sync items from FastBound, set a public price and description, and choose which available items appear in the separate Firearms store. Serial numbers stay in this owner panel.</p><button id="firearmSync" type="button">Sync FastBound inventory</button><p id="firearmSyncStatus" role="status"></p><label for="firearmPick">Inventory item</label><select id="firearmPick"></select><form id="firearmEdit"><label for="firearmPrice">Website price ($)</label><input id="firearmPrice" type="number" min="0.01" max="1000000" step="0.01" required><label for="firearmDescription">Public description</label><textarea id="firearmDescription" maxlength="3000"></textarea><label for="firearmPhoto">Listing photo (JPG, PNG, or WebP · larger photos are compressed)</label><input id="firearmPhoto" type="file" accept="image/jpeg,image/png,image/webp"><p id="firearmPhotoStatus" role="status"></p><img id="firearmPhotoPreview" alt="Firearm listing photo preview" hidden style="display:none;max-width:100%;max-height:260px;object-fit:contain;margin:12px 0;border:1px solid #303a33"><button id="firearmPhotoRemove" type="button" class="secondary" hidden>Remove photo from listing</button><label class="check"><input id="firearmPublished" type="checkbox"><span>Publish on the Firearms page</span></label><button id="firearmSave">Save listing</button><p id="firearmEditStatus" role="status"></p></form></div><div class="card"><h2>Firearm shipping &amp; tax</h2><label for="firearmShippingCents">Flat shipping charge per firearm order ($)</label><input id="firearmShippingCents" type="number" min="0" max="10000" step="0.01" value="0"><p class="meta">Charged when the firearm ships to the buyer\'s dealer. Local pickup has no shipping charge.</p><h3>Sales tax (automatic)</h3><p class="meta">Checkout works out the tax for you: out-of-state dealer = no tax; Georgia dealer = that dealer\'s county rate; local pickup = Houston County rate.</p><label class="check"><input id="firearmTaxShipping" type="checkbox"><span>Charge Georgia sales tax on shipping</span></label><button id="firearmPricingSave" type="button">Save shipping &amp; tax</button><p id="firearmPricingStatus" role="status"></p></div>');
-  let owner=false,epoch=0,items=[],orders=[],pendingPhoto=null,removePhoto=false,previewUrl="";
+  const panel=addAdmin("firearms","Firearm inventory",'<div class="card"><h2>Firearm order requests</h2><p>Requests are not paid orders or inventory reservations. Review the transfer details and contact the customer directly.</p><button id="firearmOrdersRefresh" type="button" class="secondary">Refresh requests</button><div id="firearmOrders"></div></div><div class="card"><h2>Serialized firearms</h2><p>Sync items from FastBound, set a public price and description, and choose which available items appear in the separate Firearms store. Serial numbers stay in this owner panel.</p><button id="firearmSync" type="button">Sync FastBound inventory</button><p id="firearmSyncStatus" role="status"></p><label for="firearmPick">Inventory item</label><select id="firearmPick"></select><form id="firearmEdit"><label for="firearmPrice">Website price ($)</label><input id="firearmPrice" type="number" min="0.01" max="1000000" step="0.01" required><label for="firearmDescription">Public description</label><textarea id="firearmDescription" maxlength="3000"></textarea><label for="firearmSalePrice">Sale price ($, optional)</label><input id="firearmSalePrice" type="number" min="0.01" max="1000000" step="0.01" placeholder="Leave blank for no sale"><p class="small">When set and lower than the website price, the shop shows the regular price crossed out and checkout charges the sale price.</p><label for="firearmPhoto">Listing photos (up to 8 · saved as WebP · the first photo is the main one)</label><input id="firearmPhoto" type="file" accept="image/jpeg,image/png,image/webp" multiple><p id="firearmPhotoStatus" role="status"></p><div id="firearmPhotos" style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px"></div><h3>Specifications</h3><p class="small">Fill in what applies; blank fields are hidden on the gun\'s page.</p><div id="firearmSpecs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px"></div><label for="firearmRestricted">Restricted states (won\'t ship to)</label><input id="firearmRestricted" type="text" maxlength="300" placeholder="e.g. CA, NY, NJ" autocomplete="off"><p class="small">Two-letter state codes separated by commas. Checkout refuses buyers who live in, or dealers located in, these states.</p><label class="check"><input id="firearmPublished" type="checkbox"><span>Publish on the Firearms page</span></label><button id="firearmSave">Save listing</button><p id="firearmEditStatus" role="status"></p></form></div><div class="card"><h2>Firearm shipping &amp; tax</h2><label for="firearmShippingCents">Flat shipping charge per firearm order ($)</label><input id="firearmShippingCents" type="number" min="0" max="10000" step="0.01" value="0"><p class="meta">Charged when the firearm ships to the buyer\'s dealer. Local pickup has no shipping charge.</p><h3>Sales tax (automatic)</h3><p class="meta">Checkout works out the tax for you: out-of-state dealer = no tax; Georgia dealer = that dealer\'s county rate; local pickup = Houston County rate.</p><label class="check"><input id="firearmTaxShipping" type="checkbox"><span>Charge Georgia sales tax on shipping</span></label><button id="firearmPricingSave" type="button">Save shipping &amp; tax</button><p id="firearmPricingStatus" role="status"></p></div>');
+  let owner=false,epoch=0,items=[],orders=[],photos=[];
+  const SPEC_FIELDS=[["capacity","Capacity","e.g. 13 + 1"],["action","Action","e.g. Striker fired"],["finish","Finish","e.g. Black"],["sights","Sights","e.g. Fixed white dot"],["weight","Weight","e.g. 19 oz"],["magazines","Magazines included","e.g. 2"]];
+  const STATES=new Set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" "));
+  const publicUrl=path=>client.storage.from("gac-product-images").getPublicUrl(path).data.publicUrl;
   const read=async actionName=>{const {data,error}=await client.functions.invoke("gac-firearms-admin",{body:{action:actionName}});if(error)throw error;if(data?.error)throw Error(data.error);return data;};
   const pricing=async body=>{const {data,error}=await client.functions.invoke("gac-firearm-pricing-settings",{body});if(error)throw error;if(data?.error)throw Error(data.error);return data;};
   async function loadPricing(){
@@ -27,37 +30,50 @@ export function mountFirearmAdmin({client,addAdmin,action,status,onNewOrders=()=
     $(panel,"firearmPricingStatus").textContent="Saved. Firearm shipping: "+shipTxt+". Georgia tax on shipping: "+((saved.tax_rates||[]).some(r=>r.state==="GA"&&r.taxShipping)?"on":"off")+".";
     status("Firearm shipping and tax settings saved.");
   }
+  {const host=$(panel,"firearmSpecs");for(const [key,label,ph] of SPEC_FIELDS){const l=text("label",label);l.htmlFor="firearmSpec_"+key;const i=document.createElement("input");i.id="firearmSpec_"+key;i.type="text";i.maxLength=80;i.placeholder=ph;i.autocomplete="off";const w=document.createElement("div");w.append(l,i);host.append(w);}}
   function selected(){return items.find(x=>x.fastbound_item_id===$(panel,"firearmPick").value);}
   async function preparePhoto(file){
     if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Choose a JPG, PNG, or WebP photo.");
     if(file.size>30*1024*1024)throw Error("Choose a photo smaller than 30 MB.");
-    if(file.size<=5*1024*1024)return {blob:file,type:file.type};
-    if(typeof createImageBitmap!=="function")throw Error("This browser cannot resize the photo. Choose a JPG, PNG, or WebP under 5 MB.");
+    if(typeof createImageBitmap!=="function"){if(file.type==="image/webp"&&file.size<=5*1024*1024)return {blob:file,type:file.type};throw Error("This browser cannot convert photos. Upload a WebP under 5 MB.");}
     let bitmap;
     try{bitmap=await createImageBitmap(file)}catch{throw Error("This photo could not be opened. Save it as JPG, PNG, or WebP and try again.");}
     try{
-      const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
+      // Every listing photo is saved as WebP, at most 1600px, to keep storage small.
+      const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
       const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
       const context=canvas.getContext("2d");if(!context)throw Error("The photo could not be prepared. Try a smaller image.");
       context.drawImage(bitmap,0,0,canvas.width,canvas.height);
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.82));
-      if(!blob)throw Error("The photo could not be compressed. Try a JPG under 5 MB.");
+      if(!blob||blob.type!=="image/webp")throw Error("This browser could not save the photo as WebP. Try Chrome, or upload a WebP.");
       if(blob.size>5*1024*1024)throw Error("This photo is still over 5 MB after resizing. Try a smaller image.");
       return {blob,type:blob.type};
     }finally{bitmap.close?.();}
   }
-  function photoPreview(url){
-    const image=$(panel,"firearmPhotoPreview");
-    if(previewUrl.startsWith("blob:"))URL.revokeObjectURL(previewUrl);
-    previewUrl=url||"";image.src=url||"";image.hidden=!url;image.style.display=url?"block":"none";$(panel,"firearmPhotoRemove").hidden=!url;
+  function renderPhotos(){
+    const host=$(panel,"firearmPhotos");host.replaceChildren();
+    photos.forEach((ph,idx)=>{
+      const box=document.createElement("div");box.style.cssText="width:120px;border:1px solid #303a33;padding:6px;border-radius:6px;background:#0b100d";
+      const img=document.createElement("img");img.src=ph.url;img.alt="Listing photo "+(idx+1);img.style.cssText="display:block;width:100%;height:90px;object-fit:contain;background:#fff";
+      const cap=text("p",idx===0?"Main photo":"Photo "+(idx+1));cap.className="small";cap.style.margin="4px 0";
+      const row=document.createElement("div");row.style.cssText="display:flex;gap:4px;flex-wrap:wrap";
+      if(idx>0){const main=document.createElement("button");main.type="button";main.className="secondary";main.textContent="Make main";main.style.cssText="padding:4px 6px;font-size:12px;min-height:0";main.onclick=()=>{photos.unshift(photos.splice(idx,1)[0]);renderPhotos();};row.append(main);}
+      const rm=document.createElement("button");rm.type="button";rm.className="secondary";rm.textContent="Remove";rm.style.cssText="padding:4px 6px;font-size:12px;min-height:0";rm.onclick=()=>{if(ph.url.startsWith("blob:"))URL.revokeObjectURL(ph.url);photos.splice(idx,1);renderPhotos();};row.append(rm);
+      box.append(img,cap,row);host.append(box);
+    });
   }
+  function clearPhotos(){for(const ph of photos)if(ph.url.startsWith("blob:"))URL.revokeObjectURL(ph.url);photos=[];}
   function edit(item){
-    pendingPhoto=null;removePhoto=false;$(panel,"firearmPhoto").value="";
-    if(!item){$(panel,"firearmPrice").value="";$(panel,"firearmDescription").value="";$(panel,"firearmPublished").checked=false;$(panel,"firearmPublished").disabled=true;photoPreview("");$(panel,"firearmEditStatus").textContent="No synced item selected.";return;}
+    clearPhotos();$(panel,"firearmPhoto").value="";$(panel,"firearmPhotoStatus").textContent="";
+    for(const [key] of SPEC_FIELDS)$(panel,"firearmSpec_"+key).value=item?.specs?.[key]||"";
+    $(panel,"firearmSalePrice").value=item?.sale_price_cents?(item.sale_price_cents/100).toFixed(2):"";
+    $(panel,"firearmRestricted").value=(item?.restricted_states||[]).join(", ");
+    if(!item){$(panel,"firearmPrice").value="";$(panel,"firearmDescription").value="";$(panel,"firearmPublished").checked=false;$(panel,"firearmPublished").disabled=true;renderPhotos();$(panel,"firearmEditStatus").textContent="No synced item selected.";return;}
     $(panel,"firearmPrice").value=item.price_cents?(item.price_cents/100).toFixed(2):"";
     $(panel,"firearmDescription").value=item.public_description||"";
     $(panel,"firearmPublished").checked=!!item.published;$(panel,"firearmPublished").disabled=!item.is_available;
-    photoPreview(item.photo_path?client.storage.from("gac-product-images").getPublicUrl(item.photo_path).data.publicUrl:"");
+    const paths=(item.photo_paths&&item.photo_paths.length)?item.photo_paths:(item.photo_path?[item.photo_path]:[]);
+    photos=paths.map(path=>({path,url:publicUrl(path)}));renderPhotos();
     $(panel,"firearmEditStatus").textContent=item.manufacturer+" "+item.model+" · Serial "+item.serial_number+" · "+(item.is_available?"Available in FastBound":"Not currently available");
   }
   async function loadItems(){
@@ -84,12 +100,37 @@ export function mountFirearmAdmin({client,addAdmin,action,status,onNewOrders=()=
   }
   $(panel,"firearmEdit").addEventListener("invalid",event=>{if(event.target.id==="firearmPrice")$(panel,"firearmEditStatus").textContent="Enter the website price before saving the listing.";},true);
   $(panel,"firearmPick").onchange=()=>edit(selected());
-  $(panel,"firearmPhoto").onchange=()=>{const file=$(panel,"firearmPhoto").files?.[0]||null;pendingPhoto=file;removePhoto=false;$(panel,"firearmPhotoStatus").textContent=file?(file.size>5*1024*1024?"Photo selected · it will be resized during save.":"Photo selected · save the listing to upload it."):"";if(file)photoPreview(URL.createObjectURL(file));else photoPreview(selected()?.photo_path?client.storage.from("gac-product-images").getPublicUrl(selected().photo_path).data.publicUrl:"");};
-  $(panel,"firearmPhotoRemove").onclick=()=>{pendingPhoto=null;removePhoto=true;$(panel,"firearmPhoto").value="";photoPreview("");};
+  $(panel,"firearmPhoto").onchange=()=>{
+    const files=[...($(panel,"firearmPhoto").files||[])];$(panel,"firearmPhoto").value="";
+    const room=8-photos.length;if(files.length>room)$(panel,"firearmPhotoStatus").textContent="Only "+Math.max(0,room)+" more photo(s) fit (8 max).";else $(panel,"firearmPhotoStatus").textContent=files.length?"Photo(s) added · save the listing to upload them.":"";
+    for(const file of files.slice(0,Math.max(0,room)))photos.push({file,url:URL.createObjectURL(file)});renderPhotos();
+  };
   $(panel,"firearmSync").onclick=()=>action(async()=>{if(!owner)throw Error("Owner access required.");$(panel,"firearmSyncStatus").textContent="Syncing FastBound inventory…";const result=await client.functions.invoke("gac-firearms-admin",{body:{action:"sync"}});if(result.error)throw result.error;if(result.data?.error)throw Error(result.data.error);await loadItems();$(panel,"firearmSyncStatus").textContent="Sync complete · "+result.data.imported+" serialized items checked at "+new Date(result.data.syncedAt).toLocaleString()+". Review each item before publishing.";status("FastBound inventory synced.");});
-  $(panel,"firearmEdit").onsubmit=e=>{e.preventDefault();action(async()=>{if(!owner)throw Error("Owner access required.");const item=selected();if(!item)throw Error("Sync inventory and select an item first.");const raw=$(panel,"firearmPrice").value;const priceCents=Math.round(Number(raw)*100);if(!Number.isSafeInteger(priceCents)||priceCents<1)throw Error("Enter a valid website price.");const photoFile=pendingPhoto||$(panel,"firearmPhoto").files?.[0]||null;let photoPath=item.photo_path||null;if(photoFile){$(panel,"firearmPhotoStatus").textContent="Preparing photo…";try{const prepared=await preparePhoto(photoFile);const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[prepared.type];if(!ext)throw Error("The browser returned an unsupported photo format.");photoPath="firearms/"+item.fastbound_item_id+"/"+crypto.randomUUID()+"."+ext;$(panel,"firearmPhotoStatus").textContent="Uploading photo…";const {error:uploadError}=await client.storage.from("gac-product-images").upload(photoPath,prepared.blob,{contentType:prepared.type,upsert:false});if(uploadError)throw uploadError;}catch(error){$(panel,"firearmPhotoStatus").textContent=error.message||"Photo upload failed. Try a smaller JPG, PNG, or WebP.";throw error;}}else if(removePhoto)photoPath=null;const {data,error}=await client.functions.invoke("gac-firearms-admin",{body:{action:"update",itemId:item.fastbound_item_id,priceCents,description:$(panel,"firearmDescription").value,published:$(panel,"firearmPublished").checked,photoPath}});if(error)throw error;if(data?.error)throw Error(data.error);pendingPhoto=null;removePhoto=false;$(panel,"firearmPhotoStatus").textContent=photoPath?"Photo saved with listing.":"";await loadItems();$(panel,"firearmEditStatus").textContent="Listing saved. Public details do not include the serial number.";status("Firearm listing saved.");});};
+  $(panel,"firearmEdit").onsubmit=e=>{e.preventDefault();action(async()=>{
+    if(!owner)throw Error("Owner access required.");const item=selected();if(!item)throw Error("Sync inventory and select an item first.");
+    const priceCents=Math.round(Number($(panel,"firearmPrice").value)*100);if(!Number.isSafeInteger(priceCents)||priceCents<1)throw Error("Enter a valid website price.");
+    const saleRaw=$(panel,"firearmSalePrice").value.trim();let salePriceCents=null;
+    if(saleRaw){salePriceCents=Math.round(Number(saleRaw)*100);if(!Number.isSafeInteger(salePriceCents)||salePriceCents<1)throw Error("Enter a valid sale price, or leave it blank.");if(salePriceCents>=priceCents)throw Error("The sale price must be lower than the website price.");}
+    const restrictedStates=[...new Set($(panel,"firearmRestricted").value.toUpperCase().split(/[^A-Z]+/).filter(Boolean))];
+    const bad=restrictedStates.filter(x=>!STATES.has(x));if(bad.length)throw Error("Not a state code: "+bad.join(", ")+". Use two-letter codes like CA, NY.");
+    const specs={};for(const [key] of SPEC_FIELDS){const v=$(panel,"firearmSpec_"+key).value.trim();if(v)specs[key]=v;}
+    const paths=[];
+    for(let n=0;n<photos.length;n++){const ph=photos[n];
+      if(ph.path){paths.push(ph.path);continue;}
+      $(panel,"firearmPhotoStatus").textContent="Preparing photo "+(n+1)+" of "+photos.length+"…";
+      try{const prepared=await preparePhoto(ph.file);const path="firearms/"+item.fastbound_item_id+"/"+crypto.randomUUID()+".webp";
+        $(panel,"firearmPhotoStatus").textContent="Uploading photo "+(n+1)+" of "+photos.length+"…";
+        const {error:uploadError}=await client.storage.from("gac-product-images").upload(path,prepared.blob,{contentType:prepared.type,upsert:false});if(uploadError)throw uploadError;
+        ph.path=path;paths.push(path);
+      }catch(error){$(panel,"firearmPhotoStatus").textContent=error.message||"Photo upload failed. Try a smaller JPG, PNG, or WebP.";throw error;}
+    }
+    const {data,error}=await client.functions.invoke("gac-firearms-admin",{body:{action:"update",itemId:item.fastbound_item_id,priceCents,salePriceCents,description:$(panel,"firearmDescription").value,published:$(panel,"firearmPublished").checked,photoPath:paths[0]||null,photoPaths:paths,specs,restrictedStates}});
+    if(error)throw error;if(data?.error)throw Error(data.error);
+    $(panel,"firearmPhotoStatus").textContent=paths.length?paths.length+" photo(s) saved with listing.":"";await loadItems();
+    $(panel,"firearmEditStatus").textContent="Listing saved. Public details do not include the serial number.";status("Firearm listing saved.");
+  });};
   $(panel,"firearmOrdersRefresh").onclick=()=>action(loadOrders);
   $(panel,"firearmPricingSave").onclick=()=>action(savePricing);
   return {async sync(isOwner){if(owner!==isOwner){epoch++;owner=isOwner;}if(!owner)return;await loadItems();await loadOrders();try{await loadPricing()}catch(error){$(panel,"firearmPricingStatus").textContent=error.message||"Pricing settings could not be loaded.";}},async refreshIndicator(){if(!owner)return;const version=epoch,data=await read("orders");if(!owner||version!==epoch)return;onNewOrders((data.orders||[]).filter(order=>order.review_status==="pending_review").length);},
-    clear(){epoch++;owner=false;onNewOrders(0);items=[];orders=[];pendingPhoto=null;removePhoto=false;$(panel,"firearmPick").replaceChildren();$(panel,"firearmOrders").replaceChildren();$(panel,"firearmTaxShipping").checked=false;$(panel,"firearmSyncStatus").textContent="";$(panel,"firearmPricingStatus").textContent="";photoPreview("");edit(null);}};
+    clear(){epoch++;owner=false;onNewOrders(0);items=[];orders=[];$(panel,"firearmPick").replaceChildren();$(panel,"firearmOrders").replaceChildren();$(panel,"firearmTaxShipping").checked=false;$(panel,"firearmSyncStatus").textContent="";$(panel,"firearmPricingStatus").textContent="";clearPhotos();edit(null);}};
 }
