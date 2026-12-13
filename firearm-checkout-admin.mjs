@@ -9,7 +9,7 @@ const LABEL = { authorized_pending_review: "Awaiting your review", capture_proce
 export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, onCount = () => {} }) {
   const panel = addAdmin("firearm-checkout", "ATF dealer list",
     '<div class="card"><h2>Orders with a card hold</h2><p>Customers pay by card hold. Nothing is charged until you approve. Verify the receiving dealer first, then approve (charges the card) or deny (releases the hold).</p><button id="fcRefresh" type="button" class="secondary">Refresh</button><div id="fcOrders"></div></div>' +
-    '<div class="card" id="fcControlsCard"><h2>Firearm checkout</h2><p id="fcSettings" role="status"></p><button id="fcToggle" type="button">…</button></div>' +
+    '<div class="card" id="fcControlsCard"><h2>Firearm checkout</h2><p id="fcState" role="status"></p><p id="fcSettings" class="meta"></p><button id="fcToggle" type="button">…</button></div>' +
     '<div class="card"><h3>ATF dealer list</h3><p class="meta">Download the newest “Complete list of FFLs” from ATF each month, then choose the file here. It replaces the old list.</p><input id="fcFile" type="file" accept=".csv,text/csv"><button id="fcUpload" type="button" class="secondary">Upload ATF list</button><p id="fcUploadStatus" role="status"></p></div>');
   const $ = (id) => panel.querySelector("#" + id) || document.getElementById(id);
   let settings = null;
@@ -77,8 +77,13 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, on
       }
       list.append(fold);
     }
-    $("fcSettings").textContent = "Online checkout is " + (s.enabled ? "OPEN" : "CLOSED") + ". Accepted dealer license types: " + s.accepted_ffl_types.join(", ") + ". Card hold window: " + s.authorization_window_days + " days. ATF dealers loaded: " + s.directory_count + (s.directory_loaded_at ? " (" + new Date(s.directory_loaded_at).toLocaleDateString() + ")" : "") + "." + " Sales tax: automatic (none out of state, Georgia by address).";
-    $("fcToggle").textContent = s.enabled ? "Close online checkout" : "Open online checkout";
+    $("fcState").textContent = s.enabled ? "ENABLED" : "DISABLED";
+    $("fcSettings").textContent = "Accepted dealer license types: " + s.accepted_ffl_types.join(", ") + ". Card hold window: " + s.authorization_window_days + " days. ATF dealers loaded: " + s.directory_count + (s.directory_loaded_at ? " (" + new Date(s.directory_loaded_at).toLocaleDateString() + ")" : "") + "." + " Sales tax: automatic (none out of state, Georgia by address).";
+    // Same look as the Member and Merchandise checkout switches: green when on, red when off.
+    const t = $("fcToggle"), on = !!s.enabled;
+    t.setAttribute("role", "switch"); t.setAttribute("aria-checked", String(on));
+    t.textContent = on ? "Enabled · Click to disable" : "Disabled · Click to enable";
+    t.style.cssText = "background:" + (on ? "#245c3b" : "#732e32") + ";color:#fff;border:1px solid " + (on ? "#65b582" : "#d28b8e") + ";border-radius:6px;padding:6px 9px;min-height:34px;width:100%;max-width:100%;white-space:normal";
   }
   $("fcRefresh").onclick = () => action(load);
   $("fcToggle").onclick = () => action(async () => {
