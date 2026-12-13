@@ -15,11 +15,11 @@ export function mountPaymentTabs({ workspace, card }) {
   const tools = card.querySelector(".payment-connection-tools"); if (tools) panes.payments.append(tools);
   for (const pane of Object.values(panes)) { pane.className = "payment-workspace"; }
   const bar = document.createElement("div"); bar.setAttribute("role", "tablist");
-  bar.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px;border-bottom:1px solid #405140";
+  bar.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;margin:0 0 16px;border-bottom:1px solid #405140";
   const buttons = new Map();
   function select(name) {
     for (const [k, pane] of Object.entries(panes)) pane.hidden = k !== name;
-    for (const [k, b] of buttons) { b.setAttribute("aria-selected", String(k === name)); b.style.cssText = "padding:9px 14px;border:1px solid #405140;border-bottom:" + (k === name ? "2px solid #d4b466" : "1px solid #405140") + ";background:" + (k === name ? "#332a18" : "transparent") + ";color:#fff;border-radius:6px 6px 0 0;cursor:pointer"; }
+    for (const [k, b] of buttons) { b.setAttribute("aria-selected", String(k === name)); b.style.cssText = "flex:0 0 auto;white-space:nowrap;padding:9px 14px;border:1px solid #405140;border-bottom:" + (k === name ? "2px solid #d4b466" : "1px solid #405140") + ";background:" + (k === name ? "#332a18" : "transparent") + ";color:#fff;border-radius:6px 6px 0 0;cursor:pointer"; }
   }
   for (const [k, label] of TABS) { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.textContent = label; b.onclick = () => select(k); buttons.set(k, b); bar.append(b); }
   workspace.append(...Object.values(panes));

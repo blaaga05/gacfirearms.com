@@ -65,7 +65,7 @@ export function mountCollectionTabs({ panel, $ }) {
   form.append(...(buckets.top || []), banner, editPane, schedPane, wheelPane, footer);
 
   // --- Tabs
-  const bar = document.createElement("div"); bar.setAttribute("role", "tablist"); bar.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px;border-bottom:1px solid #405140";
+  const bar = document.createElement("div"); bar.setAttribute("role", "tablist"); bar.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;margin:0 0 14px;border-bottom:1px solid #405140";
   // Tabs that apply to the picked group come first; New group and Past groups do not use the picker.
   const views = { edit: [form, editPane], schedule: [form, schedPane], wheel: [form, wheelPane], new: [createCard], past: [archiveCard] };
   const tabs = [["edit", "Edit group"], ["schedule", "Schedule & rules"], ["wheel", "Wheel settings"], ["|"], ["new", "New group"], ["past", "Past groups"]];
@@ -74,7 +74,7 @@ export function mountCollectionTabs({ panel, $ }) {
     for (const el of [createCard, form, archiveCard, editPane, schedPane, wheelPane]) el.hidden = true;
     for (const el of views[name]) el.hidden = false;
     footer.hidden = !["edit", "schedule", "wheel"].includes(name);
-    for (const [k, b] of btns) { b.setAttribute("aria-selected", String(k === name)); b.style.cssText = "padding:9px 14px;border:1px solid #405140;border-bottom:" + (k === name ? "2px solid #d4b466" : "1px solid #405140") + ";background:" + (k === name ? "#332a18" : "transparent") + ";color:#fff;border-radius:6px 6px 0 0;cursor:pointer"; }
+    for (const [k, b] of btns) { b.setAttribute("aria-selected", String(k === name)); b.style.cssText = "flex:0 0 auto;white-space:nowrap;padding:9px 14px;border:1px solid #405140;border-bottom:" + (k === name ? "2px solid #d4b466" : "1px solid #405140") + ";background:" + (k === name ? "#332a18" : "transparent") + ";color:#fff;border-radius:6px 6px 0 0;cursor:pointer"; }
     syncDraft();
   }
   for (const [k, label] of tabs) { if (k === "|") { const d = document.createElement("span"); d.className = "collection-tab-divider"; d.setAttribute("aria-hidden", "true"); d.style.cssText = "align-self:stretch;width:1px;margin:4px 8px;background:#6b7c6b"; bar.append(d); continue; } const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.textContent = label; b.onclick = () => select(k); btns.set(k, b); bar.append(b); }
