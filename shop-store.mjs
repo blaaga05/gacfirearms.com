@@ -8,8 +8,8 @@ const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)
 const money=c=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
 const STORAGE_URL=BASE+"/storage/v1/object/public/gac-product-images/";
 const NFA_WORDS=/suppress|silencer|short.?barrel|sbr|sbs|machine|destructive|any other weapon|\baow\b|nfa/i;
-const CHIPS=[["all","All"],["rifle","Rifles"],["pistol","Pistols"],["nfa","NFA"],["gear","Gear"],["merch","Merch"]];
-let items=[],checkoutOpen=false,chip="all",products=[];
+const CHIPS=[["firearms","Firearms"],["optics","Optics"],["accessories","Accessories"],["merch","Merch"]];
+let items=[],checkoutOpen=false,chip="firearms",products=[];
 
 function categoryOfFirearm(f){
   const t=(f.firearm_type||"").toLowerCase();
@@ -20,8 +20,8 @@ function categoryOfFirearm(f){
 }
 function norm(){
   const out=[];
-  for(const f of firearms)out.push({kind:"firearm",id:f.id,cat:categoryOfFirearm(f),name:[f.manufacturer,f.model].filter(Boolean).join(" ")||"Firearm",brand:f.manufacturer||"",caliber:f.caliber||"",condition:f.condition||"",meta:[f.firearm_type,f.caliber,f.condition].filter(Boolean).join(" · "),cents:f.price_cents,desc:f.public_description||"",photo:f.photo_path?STORAGE_URL+f.photo_path.split("/").map(encodeURIComponent).join("/"):"",raw:f});
-  for(const p of products)out.push({kind:"merch",id:p.id,cat:(p.category||"merch")==="accessories"?"gear":"merch",name:p.name,brand:"",caliber:"",condition:"",meta:(p.sizes?.length>1?"Sizes: "+p.sizes.join(", "):""),cents:p.price_pending?null:p.price_cents,desc:p.description||"",photo:p.image_path||"",raw:p});
+  for(const f of firearms)out.push({kind:"firearm",id:f.id,cat:"firearms",type:categoryOfFirearm(f),name:[f.manufacturer,f.model].filter(Boolean).join(" ")||"Firearm",brand:f.manufacturer||"",caliber:f.caliber||"",condition:f.condition||"",meta:[f.firearm_type,f.caliber,f.condition].filter(Boolean).join(" · "),cents:f.price_cents,desc:f.public_description||"",photo:f.photo_path?STORAGE_URL+f.photo_path.split("/").map(encodeURIComponent).join("/"):"",raw:f});
+  for(const p of products)out.push({kind:"merch",id:p.id,cat:["accessories","optics"].includes(p.category)?p.category:"merch",name:p.name,brand:"",caliber:"",condition:"",meta:(p.sizes?.length>1?"Sizes: "+p.sizes.join(", "):""),cents:p.price_pending?null:p.price_cents,desc:p.description||"",photo:p.image_path||"",raw:p});
   return out;
 }
 let firearms=[];
@@ -32,7 +32,8 @@ function priceOk(cents,range){
 }
 function visible(){
   const q=$("shopSearch").value.trim().toLowerCase(),brand=$("shopBrand").value,cal=$("shopCaliber").value,cond=$("shopCondition").value,price=$("shopPrice").value;
-  return items.filter(i=>(chip==="all"||i.cat===chip)&&(!brand||i.brand===brand)&&(!cal||i.caliber===cal)&&(!cond||i.condition===cond)&&priceOk(i.cents,price)&&(!q||[i.name,i.brand,i.caliber,i.meta].join(" ").toLowerCase().includes(q)));
+  const type=$("shopType").value;
+  return items.filter(i=>i.cat===chip&&(!type||i.type===type)&&(!brand||i.brand===brand)&&(!cal||i.caliber===cal)&&(!cond||i.condition===cond)&&priceOk(i.cents,price)&&(!q||[i.name,i.brand,i.caliber,i.meta].join(" ").toLowerCase().includes(q)));
 }
 function readCart(){try{return safeCart(JSON.parse(localStorage.getItem(CART_KEY)||"[]"),products)}catch{return []}}
 function updateBadge(){const n=readCart().reduce((a,x)=>a+x.quantity,0),b=$("firearmsCartCount");if(b){b.textContent=String(n);b.hidden=n<1}}
@@ -77,9 +78,9 @@ function render(){
 function buildChips(){
   const host=$("shopChips");host.replaceChildren();
   for(const [key,label] of CHIPS){
-    if(key!=="all"&&!items.some(i=>i.cat===key))continue;
+    if(!items.some(i=>i.cat===key))continue;
     const b=make("button",label);b.type="button";b.setAttribute("aria-pressed",String(chip===key));
-    b.onclick=()=>{chip=key;for(const x of host.children)x.setAttribute("aria-pressed",String(x===b));render()};host.append(b);
+    b.onclick=()=>{chip=key;for(const x of host.children)x.setAttribute("aria-pressed",String(x===b));clearFilters();refreshFilters();render()};host.append(b);
   }
 }
 async function get(path,opts={}){const r=await fetch(BASE+path,{headers:{apikey:KEY,Accept:"application/json",...(opts.headers||{})},method:opts.method||"GET",body:opts.body,cache:"no-store",signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
@@ -94,9 +95,20 @@ async function load(){
   products=merch.status==="fulfilled"&&Array.isArray(merch.value)?merch.value:[];
   if(fire.status==="rejected"&&merch.status==="rejected"){const g=$("shopGrid");g.replaceChildren(make("p","The shop could not load. Please refresh or contact GAC."));g.firstChild.className="empty";return}
   items=norm();
-  fillSelect("shopBrand",items.map(i=>i.brand));fillSelect("shopCaliber",items.map(i=>i.caliber));fillSelect("shopCondition",items.map(i=>i.condition));
-  buildChips();render();updateBadge();
+  if(!items.some(i=>i.cat===chip)){const first=CHIPS.find(([k])=>items.some(i=>i.cat===k));if(first)chip=first[0]}
+  buildChips();refreshFilters();render();updateBadge();
 }
-const form=$("shopFilters");form.onsubmit=e=>e.preventDefault();form.addEventListener("input",render);form.addEventListener("change",render);
+function clearFilters(){for(const id of ["shopType","shopBrand","shopCaliber","shopCondition","shopPrice"])$(id).value=""}
+function refreshFilters(){
+  const here=items.filter(i=>i.cat===chip);
+  fillSelect("shopBrand",here.map(i=>i.brand));fillSelect("shopCaliber",here.map(i=>i.caliber));fillSelect("shopCondition",here.map(i=>i.condition));
+  for(const [wrap,id] of [["wrapBrand","shopBrand"],["wrapCaliber","shopCaliber"],["wrapCondition","shopCondition"]])$(wrap).hidden=$(id).options.length<2;
+  $("wrapType").hidden=chip!=="firearms";
+  updateFilterLabel();
+}
+function updateFilterLabel(){const n=["shopType","shopBrand","shopCaliber","shopCondition","shopPrice"].filter(id=>$(id).value).length;$("shopFilterToggle").textContent=n?"Filter ("+n+")":"Filter"}
+$("shopFilterToggle").onclick=()=>{const p=$("shopFilterPanel"),open=p.hidden;p.hidden=!open;$("shopFilterToggle").setAttribute("aria-expanded",String(open))};
+$("shopClear").onclick=()=>{clearFilters();updateFilterLabel();render()};
+const form=$("shopFilters");form.onsubmit=e=>e.preventDefault();form.addEventListener("input",()=>{updateFilterLabel();render()});form.addEventListener("change",()=>{updateFilterLabel();render()});
 const viewer=$("firearmPhotoViewer");if(viewer){const x=$("closePhotoViewer");if(x)x.onclick=()=>viewer.close()}
 load();

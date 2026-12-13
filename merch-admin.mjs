@@ -38,7 +38,7 @@ export function mountMerchAdmin({client,addAdmin,action,status}){
  function renderList(){list.replaceChildren();const q=filter.toLowerCase();const shown=rows.filter(p=>!q||p.name.toLowerCase().includes(q));
   if(!shown.length)list.append(el('p',rows.length?'No matching products.':'No products yet. Use “Add product”.','small'));
   for(const p of shown){const b=el('button',undefined,'pw-item'+(p.id===selected?' on':''));b.type='button';const info=el('div');info.append(el('div',p.name,'pw-name'));const meta=el('div',undefined,'pw-meta');
-   if(!p.price_pending)meta.append(el('span',money(p.price_cents)));meta.append(el('span',p.category==='accessories'?'Accessories':'Apparel & gear'),el('span',p.published?'Live':'Hidden','pw-chip '+(p.published?'pw-live':'pw-hidden')),el('span',(p.sizes||[]).length+(((p.sizes||[]).length===1)?' option':' options')));
+   if(!p.price_pending)meta.append(el('span',money(p.price_cents)));meta.append(el('span',p.category==='accessories'?'Accessories':p.category==='optics'?'Optics':'Apparel & gear'),el('span',p.published?'Live':'Hidden','pw-chip '+(p.published?'pw-live':'pw-hidden')),el('span',(p.sizes||[]).length+(((p.sizes||[]).length===1)?' option':' options')));
    if(p.price_pending)meta.append(el('span','Price needed','pw-chip pw-need'));info.append(meta);b.append(thumb(p.image_path,'pw-thumb'),info);b.onclick=()=>pick(p.id);list.append(b);}}
  function pick(id){selected=id;draft=id?fromRow(rows.find(p=>p.id===id)):blank();renderList();renderEditor();}
  function field(label,input){const w=el('div');w.append(el('label',label),input);return w}
@@ -55,7 +55,7 @@ export function mountMerchAdmin({client,addAdmin,action,status}){
   side.append(field('Upload a photo',file),up,field('…or use a photo link',link));pr.append(box,side);photo.append(pr);
   // Basics
   const basics=el('section',undefined,'pw-sec');basics.append(el('h3','Details'));const name=input('text',draft.name,{maxlength:'120'});name.oninput=()=>{draft.name=name.value};
-  const seg=el('div',undefined,'pw-seg');const segBtns=[['merch','Apparel & gear'],['accessories','Accessories']].map(([v,t])=>{const b=el('button',t,'secondary');b.type='button';b.onclick=()=>{draft.category=v;paint()};seg.append(b);return[v,b]});const paint=()=>{for(const[v,b]of segBtns)b.setAttribute('aria-pressed',String(draft.category===v))};paint();
+  const seg=el('div',undefined,'pw-seg');const segBtns=[['merch','Apparel & gear'],['accessories','Accessories'],['optics','Optics']].map(([v,t])=>{const b=el('button',t,'secondary');b.type='button';b.onclick=()=>{draft.category=v;paint()};seg.append(b);return[v,b]});const paint=()=>{for(const[v,b]of segBtns)b.setAttribute('aria-pressed',String(draft.category===v))};paint();
   const desc=el('textarea');desc.maxLength=3000;desc.rows=4;desc.value=draft.description;desc.oninput=()=>{draft.description=desc.value};
   basics.append(field('Product name',name),el('label','Store section'),seg,el('div',undefined),field('Description',desc));basics.querySelector('.pw-seg').style.marginBottom='14px';
   // Money
