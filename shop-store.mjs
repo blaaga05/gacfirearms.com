@@ -58,7 +58,7 @@ function renderCart(){
     for(const i of fl){
       const {row,actions}=cartLine(i.name,i.meta,i.cents);
       const rm=make("button","Remove");rm.type="button";rm.className="link-btn";rm.onclick=()=>{saveFirearmCart(readFirearmCart().filter(x=>x!==i.id));updateBadge();renderCart();render()};
-      const go=make("a","Check out");go.className="cart-go";go.href="firearm-checkout.html?item="+encodeURIComponent(i.id);
+      const go=make("a","Checkout");go.className="cart-go";go.href="firearm-checkout.html?item="+encodeURIComponent(i.id);
       actions.append(rm,go);g.append(row);
     }
     body.append(g);
@@ -74,7 +74,7 @@ function renderCart(){
       actions.append(rm);g.append(row);
     }
     const foot=make("div");foot.className="cart-foot";const sub=make("span","Subtotal "+money(total));sub.className="cart-sub";
-    const go=make("a","Check out merchandise");go.className="cart-go";go.href="index.html#merch";foot.append(sub,go);g.append(foot);
+    const go=make("a","Checkout");go.className="cart-go";go.href="index.html#merch";foot.append(sub,go);g.append(foot);
     body.append(g);
   }
 }
