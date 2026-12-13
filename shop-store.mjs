@@ -191,8 +191,11 @@ function refreshFilters(){
   updateFilterLabel();
 }
 function updateFilterLabel(){const n=["shopType","shopBrand","shopCaliber","shopCondition","shopPrice"].filter(id=>$(id).value).length;$("shopFilterToggle").textContent=n?"Filter ("+n+")":"Filter"}
-$("shopFilterToggle").onclick=()=>{const p=$("shopFilterPanel"),open=p.hidden;p.hidden=!open;$("shopFilterToggle").setAttribute("aria-expanded",String(open))};
-$("shopClear").onclick=()=>{clearFilters();updateFilterLabel();render()};
+function setFilterPanel(open){$("shopFilterPanel").hidden=!open;$("shopFilterToggle").setAttribute("aria-expanded",String(open))}
+$("shopFilterToggle").onclick=()=>setFilterPanel($("shopFilterPanel").hidden);
+// Picking a filter option closes the panel so the results are right there; the button shows the count, e.g. "Filter (1)".
+$("shopFilterPanel").addEventListener("change",e=>{if(e.target.tagName==="SELECT")setFilterPanel(false)});
+$("shopClear").onclick=()=>{clearFilters();updateFilterLabel();render();setFilterPanel(false)};
 const form=$("shopFilters");form.onsubmit=e=>e.preventDefault();form.addEventListener("input",()=>{updateFilterLabel();render()});form.addEventListener("change",()=>{updateFilterLabel();render()});
 function openCart(){renderCart();const d=$("shopCart");if(!d.open)d.showModal()}
 $("shopCartClose").onclick=()=>$("shopCart").close();
