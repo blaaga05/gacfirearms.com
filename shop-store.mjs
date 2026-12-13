@@ -16,7 +16,8 @@ function categoryOfFirearm(f){
   const t=(f.firearm_type||"").toLowerCase();
   if(NFA_WORDS.test(t))return "nfa";
   if(t.includes("pistol")||t.includes("revolver"))return "pistol";
-  if(t.includes("rifle")||t.includes("shotgun"))return "rifle";
+  if(t.includes("shotgun"))return "shotgun";
+  if(t.includes("rifle"))return "rifle";
   return "rifle";
 }
 function norm(){
@@ -26,17 +27,61 @@ function norm(){
   return out;
 }
 let firearms=[],pendingIds=new Set();
-function fillSelect(id,values){const s=$(id),first=s.options[0];s.replaceChildren(first);for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b)))s.append(new Option(v,v))}
+// Checkbox filters: tick any number of options per group. Same group = either one; different groups = all must match.
+const TYPE_LABELS={pistol:"Pistol",rifle:"Rifle",shotgun:"Shotgun",nfa:"NFA"};
+const PRICE_BUCKETS=[["0-100","Under $100"],["100-500","$100 – $500"],["500-1500","$500 – $1,500"],["1500-","$1,500 and up"]];
+const GROUPS=[
+ {key:"type",label:"Type",firearmsOnly:true,value:i=>i.type,name:v=>TYPE_LABELS[v]||v,order:Object.keys(TYPE_LABELS)},
+ {key:"brand",label:"Brand",value:i=>i.brand},
+ {key:"caliber",label:"Caliber",value:i=>i.caliber},
+ {key:"condition",label:"Condition",value:i=>i.condition},
+ {key:"price",label:"Price",value:i=>PRICE_BUCKETS.find(([r])=>priceOk(i.cents,r))?.[0]||"",name:v=>PRICE_BUCKETS.find(([r])=>r===v)?.[1]||v,order:PRICE_BUCKETS.map(([r])=>r)}
+];
+const SHOW_FIRST=5;
+const sel=Object.fromEntries(GROUPS.map(g=>[g.key,new Set()]));
+const expanded=new Set();
 function priceOk(cents,range){
   if(!range)return true;if(cents===null)return false;
   const [lo,hi]=range.split("-"),d=cents/100;return d>=Number(lo||0)&&(hi===""||d<Number(hi));
 }
-function visible(){
-  const q=$("shopSearch").value.trim().toLowerCase(),brand=$("shopBrand").value,cal=$("shopCaliber").value,cond=$("shopCondition").value,price=$("shopPrice").value;
-  const type=$("shopType").value;
-  return items.filter(i=>i.cat===chip&&(!type||i.type===type)&&(!brand||i.brand===brand)&&(!cal||i.caliber===cal)&&(!cond||i.condition===cond)&&priceOk(i.cents,price)&&(!q||[i.name,i.brand,i.caliber,i.meta].join(" ").toLowerCase().includes(q)));
+function searchOk(i){const q=$("shopSearch").value.trim().toLowerCase();return !q||[i.name,i.brand,i.caliber,i.meta].join(" ").toLowerCase().includes(q)}
+function matches(i,skip){return GROUPS.every(g=>g.key===skip||!sel[g.key].size||sel[g.key].has(g.value(i)))}
+function visible(){return items.filter(i=>i.cat===chip&&searchOk(i)&&matches(i))}
+function selectedCount(){return GROUPS.reduce((n,g)=>n+sel[g.key].size,0)}
+function renderFilters(){
+  const panel=$("shopFilterPanel"),focusId=document.activeElement?.closest?.("#shopFilterPanel")?document.activeElement.id:"";
+  panel.replaceChildren();
+  const here=items.filter(i=>i.cat===chip&&searchOk(i));
+  for(const g of GROUPS){
+    if(g.firearmsOnly&&chip!=="firearms")continue;
+    // Count what each option would show, given the other groups' ticks.
+    const counts=new Map();
+    for(const i of here){const v=g.value(i);if(!v||!matches(i,g.key))continue;counts.set(v,(counts.get(v)||0)+1)}
+    for(const v of sel[g.key])if(!counts.has(v))counts.set(v,0);
+    let values=[...counts.keys()];
+    values.sort(g.order?(a,b)=>g.order.indexOf(a)-g.order.indexOf(b):(a,b)=>a.localeCompare(b));
+    if(!values.length)continue;
+    const fs=make("fieldset");fs.className="fgroup";fs.append(make("legend",g.label));
+    const open=expanded.has(g.key)||values.length<=SHOW_FIRST+1;
+    values.forEach((v,idx)=>{
+      if(!open&&idx>=SHOW_FIRST&&!sel[g.key].has(v))return;
+      const lab=make("label");lab.className="fopt";
+      const cb=make("input");cb.type="checkbox";cb.id="f-"+g.key+"-"+v.replace(/[^a-z0-9]/gi,"_");cb.checked=sel[g.key].has(v);
+      cb.onchange=()=>{cb.checked?sel[g.key].add(v):sel[g.key].delete(v);applyFilters()};
+      const n=make("span",(g.name?g.name(v):v)+" ");const c=make("span","("+counts.get(v)+")");c.className="fcount";n.append(c);
+      lab.append(cb,n);fs.append(lab);
+    });
+    if(values.length>SHOW_FIRST+1){const m=make("button",open?"See less":"See more ("+(values.length-SHOW_FIRST)+")");m.type="button";m.className="fmore";m.id="fmore-"+g.key;m.onclick=()=>{open?expanded.delete(g.key):expanded.add(g.key);renderFilters()};fs.append(m)}
+    panel.append(fs);
+  }
+  if(!panel.children.length){const e=make("p","No filters for this section.");e.className="meta";panel.append(e)}
+  const actions=make("div");actions.className="factions";
+  const clear=make("button","Clear filters");clear.type="button";clear.className="link-btn";clear.id="shopClear";clear.onclick=()=>{clearFilters();applyFilters()};
+  const n=visible().length,show=make("button","Show results ("+n+")");show.type="button";show.className="fshow";show.id="fshow";show.onclick=()=>setFilterPanel(false);
+  actions.append(clear,show);panel.append(actions);
+  if(focusId)document.getElementById(focusId)?.focus();
 }
-function readCart(){try{return safeCart(JSON.parse(localStorage.getItem(CART_KEY)||"[]"),products)}catch{return []}}
+function applyFilters(){updateFilterLabel();render();renderFilters()}function readCart(){try{return safeCart(JSON.parse(localStorage.getItem(CART_KEY)||"[]"),products)}catch{return []}}
 function readFirearmCart(){try{const ids=JSON.parse(localStorage.getItem(FCART)||"[]");return Array.isArray(ids)?ids.filter(id=>typeof id==="string"):[]}catch{return []}}
 function saveFirearmCart(ids){try{localStorage.setItem(FCART,JSON.stringify(ids))}catch{}}
 // This browser's own unfinished checkout for a firearm (set by firearm-checkout.mjs).
@@ -182,21 +227,12 @@ async function load(){
   buildChips();refreshFilters();render();updateBadge();
   if(new URLSearchParams(location.search).get("cart")==="1")openCart();
 }
-function clearFilters(){for(const id of ["shopType","shopBrand","shopCaliber","shopCondition","shopPrice"])$(id).value=""}
-function refreshFilters(){
-  const here=items.filter(i=>i.cat===chip);
-  fillSelect("shopBrand",here.map(i=>i.brand));fillSelect("shopCaliber",here.map(i=>i.caliber));fillSelect("shopCondition",here.map(i=>i.condition));
-  for(const [wrap,id] of [["wrapBrand","shopBrand"],["wrapCaliber","shopCaliber"],["wrapCondition","shopCondition"]])$(wrap).hidden=$(id).options.length<2;
-  $("wrapType").hidden=chip!=="firearms";
-  updateFilterLabel();
-}
-function updateFilterLabel(){const n=["shopType","shopBrand","shopCaliber","shopCondition","shopPrice"].filter(id=>$(id).value).length;const t=$("shopFilterToggle");t.textContent=n?"Filter ("+n+")":"Filter";t.dataset.active=String(n>0)}
-function setFilterPanel(open){$("shopFilterPanel").hidden=!open;$("shopFilterToggle").setAttribute("aria-expanded",String(open))}
+function clearFilters(){for(const g of GROUPS)sel[g.key].clear()}
+function refreshFilters(){renderFilters();updateFilterLabel()}
+function updateFilterLabel(){const n=selectedCount();const t=$("shopFilterToggle");t.textContent=n?"Filter ("+n+")":"Filter";t.dataset.active=String(n>0)}
+function setFilterPanel(open){if(open)renderFilters();$("shopFilterPanel").hidden=!open;$("shopFilterToggle").setAttribute("aria-expanded",String(open))}
 $("shopFilterToggle").onclick=()=>setFilterPanel($("shopFilterPanel").hidden);
-// Picking a filter option closes the panel so the results are right there; the button shows the count, e.g. "Filter (1)".
-$("shopFilterPanel").addEventListener("change",e=>{if(e.target.tagName==="SELECT")setFilterPanel(false)});
-$("shopClear").onclick=()=>{clearFilters();updateFilterLabel();render();setFilterPanel(false)};
-const form=$("shopFilters");form.onsubmit=e=>e.preventDefault();form.addEventListener("input",()=>{updateFilterLabel();render()});form.addEventListener("change",()=>{updateFilterLabel();render()});
+const form=$("shopFilters");form.onsubmit=e=>e.preventDefault();$("shopSearch").addEventListener("input",()=>{render();if(!$("shopFilterPanel").hidden)renderFilters()});
 function openCart(){renderCart();const d=$("shopCart");if(!d.open)d.showModal()}
 $("shopCartClose").onclick=()=>$("shopCart").close();
 $("shopCart").addEventListener("click",e=>{if(e.target===$("shopCart"))$("shopCart").close()});
