@@ -4,7 +4,7 @@ const ORIGIN_DEFAULT = "https://gacfirearms.com";
 const PREVIEW_ORIGIN = "https://feat-fastbound-firearm-catal.gacfirearms-com.pages.dev";
 const PHOTO_PREVIEW_ORIGIN = "https://feat-firearm-listing-photos.gacfirearms-com.pages.dev";
 const TABLE = "gac_firearm_inventory";
-const columns = "fastbound_item_id,item_number,serial_number,manufacturer,model,caliber,firearm_type,condition,barrel_length,overall_length,manufacturer_part_number,upc,sku,fastbound_status_id,is_available,price_cents,public_description,photo_path,published,synced_at";
+const columns = "fastbound_item_id,item_number,serial_number,manufacturer,model,caliber,firearm_type,condition,barrel_length,overall_length,manufacturer_part_number,upc,sku,fastbound_status_id,is_available,price_cents,public_description,photo_path,published,synced_at,photo_paths,specs,sale_price_cents,restricted_states";
 
 Deno.serve(async (req: Request) => {
   const requestOrigin = req.headers.get("origin") || "";
@@ -163,6 +163,34 @@ Deno.serve(async (req: Request) => {
         patch.price_cents = body.priceCents;
       }
       if (typeof body.published === "boolean") patch.published = body.published;
+      if (body.salePriceCents !== undefined) {
+        if (body.salePriceCents !== null && (!Number.isInteger(body.salePriceCents) || body.salePriceCents < 1 || body.salePriceCents > 100000000)) return reply({ error: "Enter a valid sale price" }, 400);
+        if (body.salePriceCents !== null && Number.isInteger(body.priceCents) && body.salePriceCents >= body.priceCents) return reply({ error: "The sale price must be lower than the website price" }, 400);
+        patch.sale_price_cents = body.salePriceCents;
+      }
+      if (body.specs !== undefined) {
+        const allowed = ["capacity", "action", "finish", "sights", "weight", "magazines"];
+        if (!body.specs || typeof body.specs !== "object" || Array.isArray(body.specs)) return reply({ error: "Invalid specifications" }, 400);
+        const specs: Record<string, string> = {};
+        for (const [k, v] of Object.entries(body.specs)) {
+          if (!allowed.includes(k) || typeof v !== "string" || v.length > 80) return reply({ error: "Invalid specifications" }, 400);
+          if (v.trim()) specs[k] = v.trim();
+        }
+        patch.specs = specs;
+      }
+      if (body.restrictedStates !== undefined) {
+        if (!Array.isArray(body.restrictedStates) || body.restrictedStates.length > 60 ||
+            body.restrictedStates.some((x: unknown) => typeof x !== "string" || !/^[A-Z]{2}$/.test(x))) return reply({ error: "Invalid restricted states" }, 400);
+        patch.restricted_states = [...new Set(body.restrictedStates)];
+      }
+      if (body.photoPaths !== undefined) {
+        if (!Array.isArray(body.photoPaths) || body.photoPaths.length > 8 || body.photoPaths.some((x: unknown) => typeof x !== "string" ||
+            !x.startsWith("firearms/" + body.itemId + "/") || !/^firearms\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(x))) {
+          return reply({ error: "Invalid listing photos" }, 400);
+        }
+        patch.photo_paths = body.photoPaths;
+        patch.photo_path = body.photoPaths[0] ?? null;
+      }
       if ("photoPath" in body) {
         if (body.photoPath !== null && (typeof body.photoPath !== "string" ||
             !body.photoPath.startsWith("firearms/" + body.itemId + "/") ||
