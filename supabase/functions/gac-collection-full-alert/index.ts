@@ -353,7 +353,9 @@ Deno.serve(async (req: Request) => {
     for (const ownerOrder of ownerOrders) {
       const queueId = typeof ownerOrder.queue_id === "string" ? ownerOrder.queue_id : "";
       try {
-        if (!(await pushEnabled("owner_order"))) {
+        const ownerEventType = typeof ownerOrder.event_type === "string" ? ownerOrder.event_type : "";
+        const orderSwitch = ownerEventType === "member_purchase" ? "owner_callsign_purchase" : "owner_order";
+        if (!(await pushEnabled(orderSwitch))) {
           await rpc("gac_finish_owner_order_push", { p_queue_id: queueId, p_success: true, p_error: null });
           continue;
         }
@@ -372,13 +374,13 @@ Deno.serve(async (req: Request) => {
           title = "New callsign purchase";
           contents = "A member bought numbers in " + itemLabel + ". Open GAC to review.";
         } else if (eventType === "merch_order") {
-          title = "New merchandise order";
+          title = "New order";
           contents = (orderReference ? "Order " + orderReference : "A merchandise order") + " is paid and awaiting fulfillment.";
         } else if (eventType === "firearm_request") {
           title = "New firearm order request";
           contents = itemLabel + " request submitted. Open GAC to review.";
         } else if (eventType === "firearm_checkout") {
-          title = "Firearm order ready for review";
+          title = "New order";
           contents = itemLabel + " was authorized and is ready for review.";
         }
 

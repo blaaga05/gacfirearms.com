@@ -167,10 +167,12 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
   {key:'collection_full',title:'Collection full',audience:'Owner only',detail:'Sent when a callsign group fills; prompts you to review payments.',templates:[{key:'collection_full',label:'Collection full alert',titleDefault:'Collection full — check payments',messageDefault:'{callsign} is full ({assigned}/{quantity}). Review payments before the wheel.',tokens:'{callsign}, {assigned}, {quantity}'}]},
   {key:'owner_signup',title:'New member signup',audience:'Owner only',detail:'Sent when a new GAC member account is created.'},
   {key:'owner_message',title:'New member message',audience:'Owner only',detail:'Sent when a member sends GAC a private message.',templates:[{key:'owner_message',label:'New member message alert',titleDefault:'New GAC member message',messageDefault:'{callsign} sent you a private message. Open GAC Messages to reply.',tokens:'{callsign}'}]},
-  {key:'owner_order',title:'New order',audience:'Owner only',detail:'Sent for callsign purchases, merchandise orders, and firearm checkouts waiting for your review.',templates:[
-   {key:'owner_order_member_purchase',label:'Callsign purchase',titleDefault:'New callsign purchase',messageDefault:'A member bought numbers in {itemLabel}. Open GAC to review.',tokens:'{itemLabel}'},
-   {key:'owner_order_merch_order',label:'Merchandise order',titleDefault:'New merchandise order',messageDefault:'{orderLabel} is paid and awaiting fulfillment.',tokens:'{orderLabel}'},
-   {key:'owner_order_firearm_checkout',label:'Firearm checkout',titleDefault:'Firearm order ready for review',messageDefault:'{itemLabel} was authorized and is ready for review.',tokens:'{itemLabel}'}
+  {key:'owner_callsign_purchase',title:'New callsign purchase',audience:'Owner only',detail:'Sent when a member buys callsign numbers in a collection.',templates:[
+   {key:'owner_order_member_purchase',label:'Callsign purchase',titleDefault:'New callsign purchase',messageDefault:'A member bought numbers in {itemLabel}. Open GAC to review.',tokens:'{itemLabel}'}
+  ]},
+  {key:'owner_order',title:'New order',audience:'Owner only',detail:'Sent when a merchandise order or a firearm checkout is waiting for you.',templates:[
+   {key:'owner_order_merch_order',label:'Merchandise order',titleDefault:'New order',messageDefault:'{orderLabel} is paid and awaiting fulfillment.',tokens:'{orderLabel}'},
+   {key:'owner_order_firearm_checkout',label:'Firearm checkout',titleDefault:'New order',messageDefault:'{itemLabel} was authorized and is ready for review.',tokens:'{itemLabel}'}
   ]},
   {key:'recognition_reminder',title:'10-minute recognition reminder',audience:'Members with the reminder enabled',detail:'Sent 10 minutes before a scheduled recognition to subscribed member devices.',templates:[{key:'recognition_reminder',label:'Recognition reminder',titleDefault:'Recognition starts in 10 minutes',messageDefault:'{group} recognition begins in 10 minutes.',tokens:'{group}'}]},
   {key:'member_recognition',title:'Recognition result',audience:'Selected member',detail:'Sent to the member whose number is selected, after the wheel stops.',templates:[{key:'member_recognition',label:'Recognition result alert',titleDefault:'You were recognized!',messageDefault:'Your number #{number} in {group} has been selected! Check your messages at GAC.',tokens:'{number}, {group}'}]},
@@ -193,7 +195,7 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  .push-settings-list .push-template-help{margin:6px 0;font-size:12px;line-height:1.45}
  .push-settings-list .push-template-save{min-height:34px;padding:7px 11px;font-size:13px}`;
  document.head.append(pushSettingsStyle);
- const PUSH_OWNER_KEYS=['collection_full','owner_signup','owner_message','owner_order'];
+ const PUSH_OWNER_KEYS=['collection_full','owner_signup','owner_message','owner_callsign_purchase','owner_order'];
  function renderPushNotificationSettings(){
   const hosts={you:$('pushOwnerList'),members:$('pushMemberList')};for(const h of Object.values(hosts))h.replaceChildren();
   for(const item of pushNotificationTypes){
