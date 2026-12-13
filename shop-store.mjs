@@ -74,7 +74,7 @@ function renderCart(){
       actions.append(rm);g.append(row);
     }
     const foot=make("div");foot.className="cart-foot";const sub=make("span","Subtotal "+money(total));sub.className="cart-sub";
-    const go=make("a","Checkout");go.className="cart-go";go.href="index.html#merch";foot.append(sub,go);g.append(foot);
+    const go=make("a","Checkout");go.className="cart-go";go.href="index.html?cart=merch";foot.append(sub,go);g.append(foot);
     body.append(g);
   }
 }

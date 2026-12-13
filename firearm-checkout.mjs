@@ -22,7 +22,7 @@ function renderSummary() {
   if (method() === "destination_ffl") line("Shipping to your dealer", money(t.ship));
   line("Sales tax", method() ? money(t.tax) : "Choose how you will receive it");
   line("Total (held on your card)", method() ? money(t.total) : money(item.price_cents), "total");
-  const edit = el("a", "← Back to firearms"); edit.href = "firearms.html"; s.append(edit);
+  const edit = el("a", "← Back to shop"); edit.href = "shop.html"; s.append(edit);
 }
 
 async function init() {
