@@ -1,9 +1,38 @@
-// Georgia DOR General Rate Chart, effective October 1–December 31, 2026.
-// Refresh this table when DOR publishes the next quarterly chart.
+// Georgia DOR General Rate Charts. Each period lists the counties whose rate differs from the base table below.
+// When DOR publishes the next quarter, add a period with that quarter's changes (and its source link).
+const PERIODS = Object.freeze([
+  Object.freeze({
+    effectiveFrom: '2026-10-01',
+    effectiveThrough: '2026-12-31',
+    source: 'https://dor.georgia.gov/document/document/general-rate-chart-effective-october-1-2026/download',
+    changes: Object.freeze({})
+  }),
+  Object.freeze({
+    effectiveFrom: '2027-01-01',
+    effectiveThrough: '2027-03-31',
+    // DOR "Rate Changes Effective January 1, 2027 - Updated (2Dec26)". Full new rate for each changed county.
+    source: 'https://dor.georgia.gov/document/document/rate-changes-effective-january-1-2027-updated-2dec26/download',
+    changes: Object.freeze({
+      Brooks: 9, Catoosa: 8, Clarke: 9, Crisp: 9, Dade: 8, Dawson: 9, Grady: 9, Greene: 9, Habersham: 8,
+      Haralson: 9, Lamar: 8, Laurens: 9, Randolph: 9, Rockdale: 8, Spalding: 6
+    })
+  })
+]);
+
+// Sales tax follows the Georgia calendar date of the sale, not UTC.
+export function georgiaToday(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+const periodFor = asOf => PERIODS.find(p => asOf >= p.effectiveFrom && asOf <= p.effectiveThrough) || null;
+export function georgiaRatePeriod(asOf = georgiaToday()) {
+  const p = periodFor(asOf);
+  return p ? Object.freeze({ effectiveFrom: p.effectiveFrom, effectiveThrough: p.effectiveThrough, source: p.source }) : null;
+}
+// Latest period on file (kept for existing imports).
 export const GEORGIA_RATE_PERIOD = Object.freeze({
-  effectiveFrom: '2026-10-01',
-  effectiveThrough: '2026-12-31',
-  source: 'https://dor.georgia.gov/document/document/general-rate-chart-effective-october-1-2026/download'
+  effectiveFrom: PERIODS[0].effectiveFrom,
+  effectiveThrough: PERIODS[PERIODS.length - 1].effectiveThrough,
+  source: PERIODS[PERIODS.length - 1].source
 });
 
 const COUNTY_RATES = `
@@ -193,12 +222,14 @@ export function georgiaTaxOptions(county) {
   return entries ? Object.keys(entries) : [];
 }
 
-export function georgiaSalesTaxRate({ country = 'US', state, county, district = 'county', asOf = new Date().toISOString().slice(0, 10) } = {}) {
+export function georgiaSalesTaxRate({ country = 'US', state, county, district = 'county', asOf = georgiaToday() } = {}) {
   if (String(country).toUpperCase() !== 'US') throw new Error('GAC merchandise checkout currently ships within the United States.');
   if (String(state || '').trim().toUpperCase() !== 'GA') return { rateBps: 0, jurisdiction: null };
-  if (asOf < GEORGIA_RATE_PERIOD.effectiveFrom || asOf > GEORGIA_RATE_PERIOD.effectiveThrough) throw new Error('Georgia sales tax rates need an update before checkout can continue.');
+  const period = periodFor(asOf);
+  if (!period) throw new Error('Georgia sales tax rates need an update before checkout can continue.');
   const key = normalize(county);
   if (!rates.has(key)) throw new Error('Choose the Georgia county where the order will be delivered.');
+  const changed = Object.entries(period.changes).find(([name]) => normalize(name) === key);
   const options = special[key];
   const choice = district || 'county';
   if (options) {
@@ -207,5 +238,5 @@ export function georgiaSalesTaxRate({ country = 'US', state, county, district = 
     return { rateBps: rate, jurisdiction: choice === 'county' ? county : choice };
   }
   if (choice !== 'county') throw new Error('The selected local tax area does not match this county.');
-  return { rateBps: rates.get(key), jurisdiction: county };
+  return { rateBps: changed ? Math.round(Number(changed[1]) * 100) : rates.get(key), jurisdiction: county };
 }

@@ -1,4 +1,4 @@
-import { georgiaSalesTaxRate, GEORGIA_RATE_PERIOD } from './georgia-sales-tax.mjs';
+import { georgiaSalesTaxRate, georgiaRatePeriod } from './georgia-sales-tax.mjs';
 
 const CENSUS_GEOCODER = 'https://geocoding.geo.census.gov/geocoder/geographies/address';
 const ATLANTA_ZONE_LAYERS = [
@@ -86,14 +86,15 @@ export async function resolveGeorgiaAddressTax(address, fetcher = fetch) {
     }
   }
   const tax = georgiaSalesTaxRate({ country: 'US', state: 'GA', county: location.county, district });
+  const period = georgiaRatePeriod();
   return {
     county: location.county,
     district,
     rate_bps: tax.rateBps,
     jurisdiction: tax.jurisdiction,
     matched_address: location.matchedAddress,
-    tax_effective_from: GEORGIA_RATE_PERIOD.effectiveFrom,
-    tax_effective_through: GEORGIA_RATE_PERIOD.effectiveThrough,
+    tax_effective_from: period?.effectiveFrom ?? null,
+    tax_effective_through: period?.effectiveThrough ?? null,
     tax_rate_source: 'Georgia DOR General Rate Chart'
   };
 }
