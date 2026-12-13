@@ -5,13 +5,25 @@ let item = null, ffl = { checked: false, found: false, accepted: false, phoneOnF
 $("testBanner").hidden = isProduction;
 
 function block(message) { $("app").hidden = true; const b = $("blocked"); b.textContent = message; b.hidden = false; }
-const selectedRate = () => item.tax_rates[Number($("taxDest").value)] || null;
+let quote = null;
+const fflPayload = () => ({ number: $("fflNumber").value, name: $("fflName").value, street: $("fflStreet").value, city: $("fflCity").value, state: $("fflState").value, zip: $("fflZip").value, phone: $("fflPhone").value, email: $("fflEmail").value });
+// Tax is worked out by the server from the delivery address (out of state = none, Georgia = address rate).
+let quoteSeq = 0;
+async function refreshQuote() {
+  const seq = ++quoteSeq; quote = null; $("taxNote") && ($("taxNote").textContent = "");
+  const m = method(); if (!m) return renderSummary();
+  if (m === "destination_ffl" && !$("fflNumber").value.trim()) return renderSummary();
+  try {
+    const q = await callCheckout({ action: "quote", firearm_id: item.id, transfer_method: m, ffl: m === "destination_ffl" ? fflPayload() : {} });
+    if (seq !== quoteSeq) return; quote = q; $("msg").textContent = "";
+  } catch (e) { if (seq !== quoteSeq) return; $("msg").textContent = e.message; }
+  renderSummary();
+}
 const method = () => document.querySelector('input[name="method"]:checked')?.value || "";
 
 function totals() {
-  const rate = selectedRate(), ship = method() === "destination_ffl" ? item.shipping_cents : 0;
-  const tax = rate ? Math.round((item.price_cents + (rate.taxShipping ? ship : 0)) * rate.rateBps / 10000) : 0;
-  return { ship, tax, total: item.price_cents + ship + tax };
+  const ship = method() === "destination_ffl" ? item.shipping_cents : 0;
+  return quote ? { ship: quote.shipping_cents, tax: quote.tax_cents, total: quote.total_cents, known: true } : { ship, tax: 0, total: item.price_cents + ship, known: false };
 }
 function renderSummary() {
   const s = $("summary"), t = totals(); s.replaceChildren(el("h2", "Your order"));
@@ -20,8 +32,8 @@ function renderSummary() {
   const line = (label, value, cls) => { const d = el("div", undefined, "line" + (cls ? " " + cls : "")); d.append(el("span", label), el("span", value)); s.append(d); };
   line("Firearm", money(item.price_cents));
   if (method() === "destination_ffl") line("Shipping to your dealer", money(t.ship));
-  line("Sales tax", method() ? money(t.tax) : "Choose how you will receive it");
-  line("Total (held on your card)", method() ? money(t.total) : money(item.price_cents), "total");
+  line("Sales tax" + (quote ? " (" + quote.jurisdiction + ")" : ""), t.known ? money(t.tax) : (method() ? "Calculated from the delivery address" : "Choose how you will receive it"));
+  line(t.known ? "Total (held on your card)" : "Total so far (tax added once calculated)", money(t.total), "total");
   const edit = el("a", "← Back to shop"); edit.href = "shop.html"; s.append(edit);
 }
 
@@ -33,16 +45,14 @@ async function init() {
     if (!open.enabled) return block("Online firearm checkout is not open yet. Please contact GAC.");
     item = await callCheckout({ action: "item", id });
   } catch (e) { return block(e.status === 404 ? "This firearm is no longer available." : "Checkout is unavailable right now. Please try again shortly."); }
-  if (item.item_class === "sot_nfa") return block("This item needs a manual review. Please contact GAC to order it.");
   if (item.busy) return block("This firearm has a pending sale. Please check back soon.");
-  for (const [i, r] of item.tax_rates.entries()) { const o = el("option", r.state + " · " + r.jurisdiction); o.value = String(i); $("taxDest").append(o); }
   if (item.item_class === "pickup_only") { $("mFfl").disabled = true; $("mPickup").checked = true; }
   if (item.item_class === "ffl_only") { $("mPickup").disabled = true; $("mFfl").checked = true; }
   syncMethod(); renderSummary(); $("app").hidden = false;
 }
-function syncMethod() { $("fflBox").hidden = method() !== "destination_ffl"; renderSummary(); }
+function syncMethod() { $("fflBox").hidden = method() !== "destination_ffl"; renderSummary(); refreshQuote(); }
 document.querySelectorAll('input[name="method"]').forEach((r) => r.addEventListener("change", syncMethod));
-$("taxDest").addEventListener("change", renderSummary);
+["fflStreet", "fflCity", "fflState", "fflZip"].forEach((id) => $(id).addEventListener("change", refreshQuote));
 
 async function lookup() {
   const number = $("fflNumber").value.trim(), out = $("fflResult");
@@ -52,11 +62,11 @@ async function lookup() {
   try {
     const r = await callCheckout({ action: "lookup_ffl", number });
     ffl.checked = true;
-    if (!r.found) { out.textContent = "Not found in the ATF list."; out.className = "warn"; $("fflManual").hidden = false; $("fflPhoneBox").hidden = false; ffl.found = false; ffl.accepted = true; return; }
+    if (!r.found) { out.textContent = "Not found in the ATF list."; out.className = "warn"; $("fflManual").hidden = false; $("fflPhoneBox").hidden = false; ffl.found = false; ffl.accepted = true; refreshQuote(); return; }
     ffl.found = true; ffl.accepted = r.accepted; ffl.phoneOnFile = r.phone_on_file;
     if (!r.accepted) { out.textContent = "✕ " + r.name + " (" + r.city + ", " + r.state + ") holds a license type we cannot ship to here."; out.className = "bad"; return; }
     out.textContent = "✓ Verified: " + r.name + " · " + r.city + ", " + r.state; out.className = "ok";
-    $("fflPhoneBox").hidden = r.phone_on_file;
+    $("fflPhoneBox").hidden = r.phone_on_file; refreshQuote();
   } catch (e) { out.textContent = e.message; out.className = "bad"; }
 }
 $("fflCheck").onclick = lookup;
@@ -74,16 +84,17 @@ $("form").addEventListener("submit", async (event) => {
     if (!need(ffl.checked, "Look up your dealer's FFL number first.")) return;
     if (!need(ffl.accepted, "That dealer's license type cannot receive shipments here.")) return;
     if (!ffl.found && !need($("fflName").value.trim() && $("fflCity").value.trim() && /^[A-Za-z]{2}$/.test($("fflState").value.trim()), "Enter the dealer's name, city and state.")) return;
+    if (!ffl.found && !need($("fflStreet").value.trim() && /^\d{5}/.test($("fflZip").value.trim()), "Enter the dealer's street address and ZIP.")) return;
     if (!need(!( !ffl.found || !ffl.phoneOnFile ) || $("fflPhone").value.trim(), "Enter the dealer's phone number.")) return;
   }
   if (!need($("eligible").checked && $("ack").checked, "Please check both confirmations.")) return;
-  const rate = selectedRate(); btn.disabled = true; btn.textContent = "Opening secure card entry…";
+  btn.disabled = true; btn.textContent = "Opening secure card entry…";
   const bytes = crypto.getRandomValues(new Uint8Array(32)), access = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
   try {
     const r = await callCheckout({ action: "start", firearm_id: item.id, access, eligible: true, acknowledged: true,
       buyer: { name: $("name").value, email: $("email").value, phone: $("phone").value }, residence_state: $("residence").value.trim().toUpperCase(),
-      tax_state: rate.state, tax_jurisdiction: rate.jurisdiction, transfer_method: method(),
-      ffl: isFfl ? { number: $("fflNumber").value, name: $("fflName").value, city: $("fflCity").value, state: $("fflState").value, phone: $("fflPhone").value, email: $("fflEmail").value } : {} });
+      transfer_method: method(),
+      ffl: isFfl ? fflPayload() : {} });
     try { localStorage.setItem("gac-firearm-order-" + r.invoice, access); } catch { /* status page will ask for the order link */ }
     const f = document.createElement("form"); f.method = "POST"; f.action = r.url;
     const t = document.createElement("input"); t.type = "hidden"; t.name = "token"; t.value = r.token; f.append(t); document.body.append(f); f.submit();

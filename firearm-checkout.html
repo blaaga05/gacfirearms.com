@@ -15,7 +15,7 @@
         <label for="email">Email</label><input id="email" type="email" autocomplete="email" required maxlength="254">
         <label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel" required maxlength="40">
         <div class="row"><div><label for="residence">State you live in</label><input id="residence" maxlength="2" placeholder="GA" required autocomplete="address-level1"></div>
-        <div><label for="taxDest">Sales tax destination</label><select id="taxDest" required></select></div></div>
+        </div>
       </section>
       <section class="panel"><h2><span class="step">2</span>How will you receive it?</h2>
         <label class="check"><input type="radio" name="method" value="destination_ffl" id="mFfl"><span><strong>Ship to my licensed dealer (FFL)</strong><br><span class="meta">We ship to the dealer. You complete your background check there.</span></span></label>
@@ -27,8 +27,10 @@
           <div id="fflManual" hidden>
             <p class="notice">We could not find that number in the ATF list. Enter your dealer's details. GAC will verify the license before your card is charged.</p>
             <label for="fflName">Dealer business name</label><input id="fflName" maxlength="160">
+            <label for="fflStreet">Street address</label><input id="fflStreet" maxlength="120" autocomplete="off">
             <label for="fflCity">City</label><input id="fflCity" maxlength="100">
             <label for="fflState">State</label><input id="fflState" maxlength="2" placeholder="GA">
+            <label for="fflZip">ZIP</label><input id="fflZip" maxlength="10" inputmode="numeric" autocomplete="off">
           </div>
           <div id="fflPhoneBox" hidden><label for="fflPhone">Dealer phone</label><input id="fflPhone" type="tel" maxlength="40"></div>
           <label for="fflEmail">Dealer email (optional)</label><input id="fflEmail" type="email" maxlength="254">
@@ -45,5 +47,5 @@
       <section class="panel"><h2>What happens next</h2><ol class="steps"><li>You enter your card. It is held, not charged.</li><li>GAC verifies your dealer and the item.</li><li>We charge your card and ship to your dealer. If we cannot approve it, the hold is released.</li></ol></section></aside>
   </div>
 </main>
-<script type="module" src="firearm-checkout.mjs?v=3"></script>
+<script type="module" src="firearm-checkout.mjs?v=4"></script>
 </body></html>

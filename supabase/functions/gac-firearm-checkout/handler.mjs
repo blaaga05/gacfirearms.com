@@ -1,6 +1,8 @@
 // Firearm checkout: card is HELD (authOnly) at checkout and CAPTURED only after the owner approves.
 // Separate from the logo/merchandise checkout. Invoice numbers start with GAF.
 import { authorize, backend, cents, gatewayConfig } from "../_shared/authorizenet.mjs";
+import { georgiaSalesTaxRate } from "../_shared/georgia-sales-tax.mjs";
+import { resolveGeorgiaAddressTax } from "../_shared/georgia-address-tax.mjs";
 
 const UUID = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const SECRET = /^[a-f\d]{64}$/;
@@ -32,7 +34,7 @@ export async function firearmWebhookReady(env, fetcher = fetch) {
 export function firearmHostedSettings(invoice, origin) {
   const setting = (settingName, value) => ({ settingName, settingValue: JSON.stringify(value) });
   return { setting: [
-    setting("hostedPaymentReturnOptions", { showReceipt: false, url: origin + "/firearm-status.html?invoice=" + invoice, urlText: "Return to Gassett Arms", cancelUrl: origin + "/firearms.html", cancelUrlText: "Back to firearms" }),
+    setting("hostedPaymentReturnOptions", { showReceipt: false, url: origin + "/firearm-status.html?invoice=" + invoice, urlText: "Return to Gassett Arms", cancelUrl: origin + "/shop.html", cancelUrlText: "Back to the shop" }),
     setting("hostedPaymentButtonOptions", { text: "Place hold" }), setting("hostedPaymentStyleOptions", { bgColor: "#355540" }),
     setting("hostedPaymentPaymentOptions", { cardCodeRequired: true, showCreditCard: true, showBankAccount: false }),
     setting("hostedPaymentSecurityOptions", { captcha: true }), setting("hostedPaymentShippingAddressOptions", { show: false, required: false }),
@@ -60,6 +62,31 @@ export async function observeFirearmTransaction(env, t, fetcher = fetch) {
     return { outcome: "released" };
   }
   return { outcome: result?.outcome === "authorized" ? "authorized" : "review" };
+}
+
+
+// Sales tax is decided here, never by the buyer: out of state = none; Georgia = the rate for the delivery address.
+// Local pickup is taxed at the shop's own county (Houston). Delivery to a dealer uses that dealer's premises address.
+const SHOP_COUNTY = "Houston";
+class TaxError extends Error {}
+export async function resolveFirearmTax({ method, fflNumber, manual }, db, fetcher = fetch) {
+  if (method === "local_pickup") {
+    try {
+      const t = georgiaSalesTaxRate({ country: "US", state: "GA", county: SHOP_COUNTY, district: "county" });
+      return { state: "GA", jurisdiction: "GA · " + SHOP_COUNTY + " County", rate_bps: t.rateBps };
+    } catch (e) { throw new TaxError(e?.message || "Georgia sales tax could not be calculated."); }
+  }
+  const hit = await db("gac_ffl_lookup", { p_number: fflNumber });
+  const a = hit ? { street: hit.premise_street, city: hit.premise_city, state: hit.premise_state, zip: hit.premise_zip } : manual;
+  const state = String(a?.state || "").trim().toUpperCase();
+  if (!STATE.test(state)) throw new TaxError("Enter the dealer's state.");
+  if (state !== "GA") return { state, jurisdiction: state + " (no sales tax)", rate_bps: 0 };
+  const street = clean(a.street, 120), city = clean(a.city, 100), zip = clean(a.zip, 10);
+  if (!street || !city || !/^\d{5}/.test(zip)) throw new TaxError("Enter the dealer's street address, city and ZIP so we can work out Georgia sales tax.");
+  try {
+    const t = await resolveGeorgiaAddressTax({ address1: street, city, state: "GA", postal_code: zip }, fetcher);
+    return { state: "GA", jurisdiction: "GA · " + t.county + " County" + (t.district && t.district !== "county" ? " · " + t.district : ""), rate_bps: t.rate_bps };
+  } catch (e) { throw new TaxError(e?.message || "The dealer's address could not be verified for tax."); }
 }
 
 export function createFirearmCheckoutHandler({ env, fetcher = fetch, logger = console }) {
@@ -120,6 +147,21 @@ export function createFirearmCheckoutHandler({ env, fetcher = fetch, logger = co
         return order ? reply(order) : reply({ error: "Order not found" }, 404);
       }
 
+      if (b.action === "quote") {
+        stage = "quote";
+        if (!UUID.test(b.firearm_id || "") || !["local_pickup", "destination_ffl"].includes(b.transfer_method)) return reply({ error: "Invalid request" }, 400);
+        const item = await db("gac_firearm_checkout_item", { p_id: b.firearm_id });
+        if (!item) return reply({ error: "This firearm is no longer available." }, 404);
+        const f = b.ffl || {};
+        try {
+          const t = await resolveFirearmTax({ method: b.transfer_method, fflNumber: clean(f.number, 40), manual: { street: f.street, city: f.city, state: f.state, zip: f.zip } }, db, fetcher);
+          const ship = b.transfer_method === "destination_ffl" ? item.shipping_cents : 0;
+          const taxShip = t.state === "GA" && !!(item.tax_rates || []).find((r) => r.state === "GA" && r.taxShipping);
+          const tax = Math.round((item.price_cents + (taxShip ? ship : 0)) * t.rate_bps / 10000);
+          return reply({ jurisdiction: t.jurisdiction, rate_bps: t.rate_bps, tax_cents: tax, shipping_cents: ship, total_cents: item.price_cents + ship + tax });
+        } catch (e) { if (e instanceof TaxError) return reply({ error: e.message }, 422); throw e; }
+      }
+
       if (b.action === "resolve") return await resolve(b);
       if (b.action !== "start") return reply({ error: "Unknown request" }, 400);
 
@@ -129,7 +171,7 @@ export function createFirearmCheckoutHandler({ env, fetcher = fetch, logger = co
       const ffl = b.ffl || {};
       const method = b.transfer_method;
       if (!UUID.test(b.firearm_id || "") || !SECRET.test(b.access || "") || !buyer.name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email) || !buyer.phone ||
-        !STATE.test(String(b.residence_state || "")) || !STATE.test(String(b.tax_state || "")) || !clean(b.tax_jurisdiction, 100) ||
+        !STATE.test(String(b.residence_state || "")) ||
         !["local_pickup", "destination_ffl"].includes(method) || b.eligible !== true || b.acknowledged !== true) {
         return reply({ error: "Please complete every required field and confirmation." }, 400);
       }
@@ -138,16 +180,24 @@ export function createFirearmCheckoutHandler({ env, fetcher = fetch, logger = co
       if (await db("gac_firearm_checkout_rate_ok", { p_email: buyer.email }) !== true) return reply({ error: "Too many attempts. Please try again later." }, 429);
       if (!await firearmWebhookReady(env, fetcher)) return reply({ error: "Payment notifications are not active yet. Checkout is paused." }, 409);
 
+      stage = "tax";
+      let taxInfo;
+      try {
+        taxInfo = await resolveFirearmTax({ method, fflNumber: clean(ffl.number, 40), manual: { street: ffl.street, city: ffl.city, state: ffl.state, zip: ffl.zip } }, db, fetcher);
+      } catch (e) { if (e instanceof TaxError) return reply({ error: e.message }, 422); throw e; }
+      const taxItem = await db("gac_firearm_checkout_item", { p_id: b.firearm_id });
+      const taxShip = taxInfo.state === "GA" && !!(taxItem?.tax_rates || []).find((r) => r.state === "GA" && r.taxShipping);
+
       stage = "create-order";
       const accessHash = await sha256(b.access);
       let order;
       try {
-        order = await db("gac_begin_firearm_checkout_v2", {
+        order = await db("gac_begin_firearm_checkout_v3", {
           p_firearm_id: b.firearm_id, p_buyer_name: buyer.name, p_buyer_email: buyer.email, p_buyer_phone: buyer.phone,
-          p_residence_state: b.residence_state, p_tax_state: b.tax_state, p_tax_jurisdiction: clean(b.tax_jurisdiction, 100),
+          p_residence_state: b.residence_state, p_tax_state: taxInfo.state, p_tax_jurisdiction: taxInfo.jurisdiction,
           p_transfer_method: method, p_ffl_number: clean(ffl.number, 40), p_ffl_name: clean(ffl.name, 160), p_ffl_city: clean(ffl.city, 100),
           p_ffl_state: clean(ffl.state, 2).toUpperCase(), p_ffl_phone: clean(ffl.phone, 40), p_ffl_email: clean(ffl.email, 254),
-          p_eligible: true, p_acknowledged: true, p_access_hash: accessHash, p_buyer_user_id: null,
+          p_eligible: true, p_acknowledged: true, p_access_hash: accessHash, p_buyer_user_id: null, p_tax_rate_bps: taxInfo.rate_bps, p_tax_ship: taxShip,
         });
       } catch (e) {
         // The database rejects with plain messages (sold, another buyer, license type, ...).

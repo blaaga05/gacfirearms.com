@@ -77,7 +77,7 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, on
       }
       list.append(fold);
     }
-    $("fcSettings").textContent = "Online checkout is " + (s.enabled ? "OPEN" : "CLOSED") + ". Accepted dealer license types: " + s.accepted_ffl_types.join(", ") + ". Card hold window: " + s.authorization_window_days + " days. ATF dealers loaded: " + s.directory_count + (s.directory_loaded_at ? " (" + new Date(s.directory_loaded_at).toLocaleDateString() + ")" : "") + ". Tax destinations: " + s.tax_rate_count + ".";
+    $("fcSettings").textContent = "Online checkout is " + (s.enabled ? "OPEN" : "CLOSED") + ". Accepted dealer license types: " + s.accepted_ffl_types.join(", ") + ". Card hold window: " + s.authorization_window_days + " days. ATF dealers loaded: " + s.directory_count + (s.directory_loaded_at ? " (" + new Date(s.directory_loaded_at).toLocaleDateString() + ")" : "") + "." + " Sales tax: automatic (none out of state, Georgia by address).";
     $("fcToggle").textContent = s.enabled ? "Close online checkout" : "Open online checkout";
   }
   $("fcRefresh").onclick = () => action(load);
