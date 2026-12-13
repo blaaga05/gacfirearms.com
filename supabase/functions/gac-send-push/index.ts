@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
           return reply({ error: "A valid member account is required." }, 400);
         }
         const memberResponse = await fetch(
-          supabaseUrl + "/rest/v1/gac_profiles?select=user_id&user_id=eq." + encodeURIComponent(memberId) + "&status=eq.active&limit=1",
+          supabaseUrl + "/rest/v1/gac_profiles?select=user_id,push_messages_enabled&user_id=eq." + encodeURIComponent(memberId) + "&status=eq.active&limit=1",
           {
             headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
             signal: AbortSignal.timeout(10000),
@@ -123,9 +123,13 @@ Deno.serve(async (req: Request) => {
           ? members.map((member: Record<string, unknown>) => member.user_id).filter((id: unknown) => typeof id === "string" && id.toLowerCase() === memberId.toLowerCase())
           : [];
         if (externalIds.length !== 1) return reply({ error: "This member account is not active." }, 404);
+        const optedOut = Array.isArray(members) && members.some((member: Record<string, unknown>) => member.push_messages_enabled === false);
+        if (optedOut) {
+          return reply({ success: true, id: null, recipients: 0, targetedMemberAccounts: 0, skipped: "This member turned off private message alerts." });
+        }
       } else {
         const memberResponse = await fetch(
-          supabaseUrl + "/rest/v1/gac_profiles?select=user_id&status=eq.active&limit=2001",
+          supabaseUrl + "/rest/v1/gac_profiles?select=user_id&status=eq.active&push_announcements_enabled=eq.true&limit=2001",
           {
             headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
             signal: AbortSignal.timeout(10000),
