@@ -39,6 +39,27 @@ function visible(){
 function readCart(){try{return safeCart(JSON.parse(localStorage.getItem(CART_KEY)||"[]"),products)}catch{return []}}
 function readFirearmCart(){try{const ids=JSON.parse(localStorage.getItem(FCART)||"[]");return Array.isArray(ids)?ids.filter(id=>typeof id==="string"):[]}catch{return []}}
 function saveFirearmCart(ids){try{localStorage.setItem(FCART,JSON.stringify(ids))}catch{}}
+// This browser's own unfinished checkout for a firearm (set by firearm-checkout.mjs).
+function myOpenCheckout(id){try{const invoice=localStorage.getItem("gac-firearm-open-"+id),access=invoice&&localStorage.getItem("gac-firearm-order-"+invoice);return invoice&&access?{invoice,access}:null}catch{return null}}
+function forgetOpenCheckout(id){try{localStorage.removeItem("gac-firearm-open-"+id)}catch{}}
+const checkoutCall=body=>get("/functions/v1/gac-firearm-checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+// "Pending sale" is for other shoppers. If the only thing pending is this buyer's own unfinished card entry
+// (e.g. their card was declined), they can retry right away.
+async function releaseOwnPending(){
+  for(const id of [...pendingIds]){
+    const mine=myOpenCheckout(id);if(!mine)continue;
+    try{const o=await checkoutCall({action:"status",invoice:mine.invoice,access:mine.access});
+      if(o?.status==="pending_authorization")pendingIds.delete(id);
+      else if(!["authorized_pending_review","capture_processing","void_processing"].includes(o?.status))forgetOpenCheckout(id);
+    }catch{forgetOpenCheckout(id)}
+  }
+}
+// Removing a firearm from the cart ends this buyer's unfinished checkout so it is back to "Add to cart" for everyone.
+async function cancelOwnCheckout(id){
+  const mine=myOpenCheckout(id);if(!mine)return;
+  try{await checkoutCall({action:"cancel",invoice:mine.invoice,access:mine.access})}catch{}
+  forgetOpenCheckout(id);
+}
 function firearmsInCart(){const ids=readFirearmCart();return ids.map(id=>items.find(i=>i.kind==="firearm"&&i.id===id)).filter(Boolean)}
 function updateBadge(){const n=readCart().reduce((a,x)=>a+x.quantity,0)+firearmsInCart().length,b=$("firearmsCartCount");if(b){b.textContent=String(n);b.hidden=n<1}}
 function cartLine(name,meta,cents){
@@ -57,7 +78,7 @@ function renderCart(){
     const m=make("p","Check out one firearm at a time. Your card is held, not charged, until GAC approves your order and your dealer.");m.className="meta";g.append(m);
     for(const i of fl){
       const {row,actions}=cartLine(i.name,i.meta,i.cents);
-      const rm=make("button","Remove");rm.type="button";rm.className="link-btn";rm.onclick=()=>{saveFirearmCart(readFirearmCart().filter(x=>x!==i.id));updateBadge();renderCart();render()};
+      const rm=make("button","Remove");rm.type="button";rm.className="link-btn";rm.onclick=async()=>{rm.disabled=true;saveFirearmCart(readFirearmCart().filter(x=>x!==i.id));updateBadge();await cancelOwnCheckout(i.id);await refreshPending();renderCart();render()};
       if(pendingIds.has(i.id)){const pn=make("span","Pending sale");pn.className="meta";actions.append(rm,pn);g.append(row);continue}
       const go=make("a","Checkout");go.className="cart-go";go.href="firearm-checkout.html?item="+encodeURIComponent(i.id);
       actions.append(rm,go);g.append(row);
@@ -139,6 +160,10 @@ function buildChips(){
   }
 }
 async function get(path,opts={}){const r=await fetch(BASE+path,{headers:{apikey:KEY,Accept:"application/json",...(opts.headers||{})},method:opts.method||"GET",body:opts.body,cache:"no-store",signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function refreshPending(){
+  try{const v=await get("/rest/v1/rpc/gac_firearm_pending_ids",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});pendingIds=new Set(Array.isArray(v)?v:[])}catch{}
+  await releaseOwnPending();
+}
 async function load(){
   const [avail,fire,pend,merch]=await Promise.allSettled([
     get("/functions/v1/gac-firearm-checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"availability"})}),
@@ -148,6 +173,7 @@ async function load(){
   ]);
   checkoutOpen=avail.status==="fulfilled"&&avail.value?.enabled===true;
   pendingIds=new Set(pend.status==="fulfilled"&&Array.isArray(pend.value)?pend.value:[]);
+  await releaseOwnPending();
   firearms=fire.status==="fulfilled"&&Array.isArray(fire.value)?fire.value:[];
   products=merch.status==="fulfilled"&&Array.isArray(merch.value)?merch.value:[];
   if(fire.status==="rejected"&&merch.status==="rejected"){const g=$("shopGrid");g.replaceChildren(make("p","The shop could not load. Please refresh or contact GAC."));g.firstChild.className="empty";return}

@@ -90,12 +90,18 @@ $("form").addEventListener("submit", async (event) => {
   if (!need($("eligible").checked && $("ack").checked, "Please check both confirmations.")) return;
   btn.disabled = true; btn.textContent = "Opening secure card entry…";
   const bytes = crypto.getRandomValues(new Uint8Array(32)), access = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  // Retrying (e.g. after a declined card): release this browser's previous unfinished attempt for this firearm first.
+  const openKey = "gac-firearm-open-" + item.id;
+  try {
+    const prev = localStorage.getItem(openKey), prevAccess = prev && localStorage.getItem("gac-firearm-order-" + prev);
+    if (prev && prevAccess) await callCheckout({ action: "cancel", invoice: prev, access: prevAccess }).catch(() => {});
+  } catch { /* storage unavailable */ }
   try {
     const r = await callCheckout({ action: "start", firearm_id: item.id, access, eligible: true, acknowledged: true,
       buyer: { name: $("name").value, email: $("email").value, phone: $("phone").value }, residence_state: $("residence").value.trim().toUpperCase(),
       transfer_method: method(),
       ffl: isFfl ? fflPayload() : {} });
-    try { localStorage.setItem("gac-firearm-order-" + r.invoice, access); } catch { /* status page will ask for the order link */ }
+    try { localStorage.setItem("gac-firearm-order-" + r.invoice, access); localStorage.setItem(openKey, r.invoice); } catch { /* status page will ask for the order link */ }
     const f = document.createElement("form"); f.method = "POST"; f.action = r.url;
     const t = document.createElement("input"); t.type = "hidden"; t.name = "token"; t.value = r.token; f.append(t); document.body.append(f); f.submit();
   } catch (e) { msg.textContent = e.message; btn.disabled = false; btn.textContent = "Continue to secure card entry"; }
