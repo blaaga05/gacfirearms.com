@@ -282,7 +282,7 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
   const paint=()=>{om.classList.toggle('collapsed',!open);t.setAttribute('aria-expanded',String(open));const c=current();t.textContent='Owner menu'+(c?' · '+c:'')+(open?'  ▴':'  ▾')};
   const set=v=>{open=v;try{localStorage.setItem(KEY,v?'1':'0')}catch{}paint()};
   t.onclick=()=>set(!open);
-  pn.addEventListener('click',e=>{if(e.target.closest('.admin-menu-link')&&!wide()){open=false;paint()}});
+  pn.addEventListener('click',e=>{if(e.target.closest('.admin-menu-link')){open=false;paint()}});
   new MutationObserver(paint).observe(pn,{attributes:true,subtree:true,attributeFilter:['class']});paint()}}
  sharedNotice=mountSharedRecognition();
  const holdLabel=el('label','Unpaid number hold duration (minutes)');holdLabel.htmlFor='holdMinutes';const holdInput=document.createElement('input');holdInput.id='holdMinutes';holdInput.type='number';holdInput.min='1';holdInput.max='60';holdInput.step='1';holdInput.required=true;holdInput.value='20';const holdHelp=el('p','Choose 1–60 minutes. This applies to new holds; existing holds keep their expiry. Holds always end by recognition time.');holdHelp.className='small';$('wheelForm').querySelector('label[for="wheelSchedule"]').before(holdLabel,holdInput,holdHelp);
