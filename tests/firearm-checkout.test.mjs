@@ -9,7 +9,8 @@ const env = (k) => envMap[k];
 const access = "a".repeat(64);
 function mock(state = {}) {
   const calls = [];
-  const f = async (url, opts = {}) => {
+  const f = async (u, opts = {}) => {
+    const url = String(u);
     const body = opts.body ? JSON.parse(opts.body) : null;
     const j = (o, ok = true) => ({ ok, status: ok ? 200 : 400, json: async () => o, text: async () => JSON.stringify(o) });
     calls.push({ url, body });
@@ -19,6 +20,7 @@ function mock(state = {}) {
       if (fn === "throw") return j({}, false);
       return j(fn ? fn(body) : null);
     }
+    if (url.includes("geocoding.geo.census.gov")) return j({ result: { addressMatches: [{ matchedAddress: "1 MAIN ST", coordinates: { x: -83.6, y: 32.8 }, geographies: { States: [{ STUSAB: "GA", NAME: "Georgia" }], Counties: [{ BASENAME: "Bibb", NAME: "Bibb County" }], "Incorporated Places": [{ BASENAME: "Macon" }] } }] } });
     if (url.includes("/auth/v1/user")) return j({ id: "11111111-1111-4111-8111-111111111111" });
     if (url.includes("/rest/v1/webhooks")) return j([{ url: URL_ + "/functions/v1/gac-authorizenet-webhook", status: "active", eventTypes: ["net.authorize.payment.authorization.created"] }]);
     if (url.includes("apitest.authorize.net/xml")) {
@@ -31,9 +33,11 @@ function mock(state = {}) {
 }
 const req = (b, headers = {}) => new Request("https://x/f", { method: "POST", body: JSON.stringify(b), headers: { origin: "https://test.example.dev", ...headers } });
 const start = { action: "start", firearm_id: "22222222-2222-4222-8222-222222222222", access, buyer: { name: "Bob", email: "b@x.com", phone: "555" },
-  residence_state: "GA", tax_state: "GA", tax_jurisdiction: "Macon", transfer_method: "destination_ffl", ffl: { number: "1-58-153-07-9K-24723" }, eligible: true, acknowledged: true };
+  residence_state: "GA", transfer_method: "destination_ffl", ffl: { number: "1-58-153-07-9K-24723" }, eligible: true, acknowledged: true };
 const okRpc = { gac_firearm_checkout_enabled: () => true, gac_firearm_checkout_rate_ok: () => true,
-  gac_begin_firearm_checkout_v2: () => ({ invoice: "GAF" + "A".repeat(17), amount_cents: 56000, ffl_found: true, ffl_name: "D", ffl_city: "C", ffl_state: "GA" }),
+  gac_ffl_lookup: () => ({ premise_street: "1 Main St", premise_city: "Macon", premise_state: "GA", premise_zip: "31201" }),
+  gac_firearm_checkout_item: () => ({ tax_rates: [], shipping_cents: 2500, price_cents: 50000 }),
+  gac_begin_firearm_checkout_v3: (a) => (globalThis.__v3 = a,  ({ invoice: "GAF" + "A".repeat(17), amount_cents: 56000, ffl_found: true, ffl_name: "D", ffl_city: "C", ffl_state: "GA" })),
   gac_firearm_order_for_payment: () => ({ invoice: "GAF" + "A".repeat(17), name: "Acme One 9mm", price_cents: 50000, shipping_cents: 2500, tax_cents: 3500, total_cents: 56000, email: "b@x.com", tax_jurisdiction: "Macon" }) };
 
 // 1. start opens an authOnly hosted page
@@ -43,6 +47,18 @@ const okRpc = { gac_firearm_checkout_enabled: () => true, gac_firearm_checkout_r
   assert.equal(g.transactionRequest.transactionType, "authOnlyTransaction"); assert.equal(g.transactionRequest.amount, "560.00");
   assert.ok(g.hostedPaymentSettings.setting.find((s) => s.settingName === "hostedPaymentReturnOptions").settingValue.includes("firearm-status.html"));
   console.log("ok start authOnly"); }
+// 1b. tax is computed by the server: GA from the address, out of state none, pickup at the shop county
+{ const m = mock({ rpc: okRpc }); await createFirearmCheckoutHandler({ env, fetcher: m.f })(req(start));
+  assert.equal(globalThis.__v3.p_tax_state, "GA"); assert.equal(globalThis.__v3.p_tax_rate_bps, 800); assert.match(globalThis.__v3.p_tax_jurisdiction, /Bibb/);
+  const out = mock({ rpc: { ...okRpc, gac_ffl_lookup: () => ({ premise_state: "TN", premise_street: "1 A St", premise_city: "X", premise_zip: "37000" }) } });
+  await createFirearmCheckoutHandler({ env, fetcher: out.f })(req(start)); assert.equal(globalThis.__v3.p_tax_rate_bps, 0); assert.equal(globalThis.__v3.p_tax_state, "TN");
+  const pick = mock({ rpc: okRpc }); await createFirearmCheckoutHandler({ env, fetcher: pick.f })(req({ ...start, transfer_method: "local_pickup", ffl: {} }));
+  assert.equal(globalThis.__v3.p_tax_rate_bps, 800); assert.match(globalThis.__v3.p_tax_jurisdiction, /Houston/);
+  const none = mock({ rpc: { ...okRpc, gac_ffl_lookup: () => null } }); const r2 = await createFirearmCheckoutHandler({ env, fetcher: none.f })(req({ ...start, ffl: { number: "x", state: "GA" } }));
+  assert.equal(r2.status, 422);
+  const q = mock({ rpc: okRpc }); const qb = await (await createFirearmCheckoutHandler({ env, fetcher: q.f })(req({ action: "quote", firearm_id: start.firearm_id, transfer_method: "destination_ffl", ffl: { number: "x" } }))).json();
+  assert.equal(qb.tax_cents, 4000); assert.equal(qb.total_cents, 56500);
+  console.log("ok server-side tax"); }
 // 2. payment page failure cancels the order
 { const m = mock({ rpc: { ...okRpc, gac_cancel_firearm_checkout: () => ({ cancelled: true }) }, gateway: { getHostedPaymentPageRequest: () => ({ messages: { resultCode: "Error", message: [{ code: "E00001" }] } }) } });
   const r = await createFirearmCheckoutHandler({ env, fetcher: m.f, logger: null })(req(start)); assert.equal(r.status, 409);
