@@ -92,10 +92,22 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, on
     $("fcUploadStatus").textContent = "Uploading… this can take up to a minute.";
     const csv = await file.text();
     if (!csv.length) throw Error("That file read as empty (" + file.size + " bytes). If it is in a cloud folder, download it to this computer first, then choose it again.");
+    const startedAt = Date.now();
     const { data, error } = await client.functions.invoke("gac-ffl-directory-import", { body: new Blob([csv], { type: "text/csv" }) });
-    if (error) { let msg = ""; try { msg = (await error.context.json()).error || ""; } catch (_) {} throw Error((msg || "Upload failed") + " The old list was kept."); }
-    if (data?.error) throw Error(data.error);
-    $("fcUploadStatus").textContent = "Loaded " + data.loaded + " licenses" + (data.removed ? "; removed " + data.removed + " old ones" : "") + ".";
+    if (error || data?.error) {
+      // The upload can finish on the server even when this page times out, so check the real list before reporting.
+      let msg = data?.error || "";
+      if (error && !msg) { try { msg = (await error.context.json()).error || ""; } catch (_) {} }
+      let fresh = null;
+      try { await load(); fresh = settings; } catch (_) {}
+      const loadedAt = fresh?.directory_loaded_at ? new Date(fresh.directory_loaded_at).getTime() : 0;
+      if (!msg && fresh && Number(fresh.directory_count) >= 1000 && loadedAt >= startedAt - 60000) {
+        $("fcUploadStatus").textContent = Number(fresh.directory_count).toLocaleString() + " dealers loaded. The upload finished.";
+        return;
+      }
+      throw Error((msg || "The upload did not confirm") + ". The previous list is still in place (" + Number(fresh?.directory_count || 0).toLocaleString() + " dealers).");
+    }
+    $("fcUploadStatus").textContent = "Loaded " + Number(data.loaded).toLocaleString() + " licenses" + (data.removed ? "; removed " + data.removed + " old ones" : "") + ".";
     await load();
   });
   let owner = false;
