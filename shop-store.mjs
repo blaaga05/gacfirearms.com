@@ -41,18 +41,25 @@ function readFirearmCart(){try{const ids=JSON.parse(localStorage.getItem(FCART)|
 function saveFirearmCart(ids){try{localStorage.setItem(FCART,JSON.stringify(ids))}catch{}}
 function firearmsInCart(){const ids=readFirearmCart();return ids.map(id=>items.find(i=>i.kind==="firearm"&&i.id===id)).filter(Boolean)}
 function updateBadge(){const n=readCart().reduce((a,x)=>a+x.quantity,0)+firearmsInCart().length,b=$("firearmsCartCount");if(b){b.textContent=String(n);b.hidden=n<1}}
+function cartLine(name,meta,cents){
+  const row=make("div");row.className="cart-line";
+  const left=make("div");left.className="cart-name";left.append(make("strong",name));if(meta){const m=make("span",meta);m.className="meta";left.append(m)}
+  const price=make("span",money(cents));price.className="cart-price";
+  const actions=make("div");actions.className="cart-actions";
+  row.append(left,price,actions);return {row,actions};
+}
 function renderCart(){
   const body=$("shopCartBody");body.replaceChildren();
   const fl=firearmsInCart(),ml=readCart();
-  if(!fl.length&&!ml.length){body.append(make("p","Your cart is empty."));return}
+  if(!fl.length&&!ml.length){const e=make("p","Your cart is empty.");e.className="meta";body.append(e);return}
   if(fl.length){
     const g=make("section");g.className="cart-group";g.append(make("h3","Ships to your dealer"));
     const m=make("p","Check out one firearm at a time. Your card is held, not charged, until GAC approves your order and your dealer.");m.className="meta";g.append(m);
     for(const i of fl){
-      const row=make("div");row.className="cart-line";row.append(make("span",i.name),make("strong",money(i.cents)));
-      const go=make("a","Check out");go.className="cart-go sm";go.href="firearm-checkout.html?item="+encodeURIComponent(i.id);
+      const {row,actions}=cartLine(i.name,i.meta,i.cents);
       const rm=make("button","Remove");rm.type="button";rm.className="link-btn";rm.onclick=()=>{saveFirearmCart(readFirearmCart().filter(x=>x!==i.id));updateBadge();renderCart();render()};
-      row.append(go,rm);g.append(row);
+      const go=make("a","Check out");go.className="cart-go";go.href="firearm-checkout.html?item="+encodeURIComponent(i.id);
+      actions.append(rm,go);g.append(row);
     }
     body.append(g);
   }
@@ -62,10 +69,12 @@ function renderCart(){
     let total=0;
     for(const line of ml){
       const p=products.find(x=>x.id===line.id);if(!p)continue;total+=p.price_cents*line.quantity;
-      const row=make("div");row.className="cart-line";row.append(make("span",p.name+(p.sizes?.length>1?" · "+line.size:"")+" × "+line.quantity),make("strong",money(p.price_cents*line.quantity)));g.append(row);
+      const {row,actions}=cartLine(p.name,[(p.sizes?.length>1?"Size "+line.size:""),"Qty "+line.quantity].filter(Boolean).join(" · "),p.price_cents*line.quantity);
+      const rm=make("button","Remove");rm.type="button";rm.className="link-btn";rm.onclick=()=>{try{localStorage.setItem(CART_KEY,JSON.stringify(readCart().filter(x=>!(x.id===line.id&&x.size===line.size))))}catch{}updateBadge();renderCart()};
+      actions.append(rm);g.append(row);
     }
-    g.append(make("p","Items subtotal "+money(total)));
-    const go=make("a","Check out merchandise");go.className="cart-go";go.href="index.html#merch";g.append(go);
+    const foot=make("div");foot.className="cart-foot";const sub=make("span","Subtotal "+money(total));sub.className="cart-sub";
+    const go=make("a","Check out merchandise");go.className="cart-go";go.href="index.html#merch";foot.append(sub,go);g.append(foot);
     body.append(g);
   }
 }
