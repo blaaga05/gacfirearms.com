@@ -1,6 +1,7 @@
 // Re-organizes the owner "Collections & wheel" page into tabs by MOVING the existing
 // controls (all element ids stay the same, so the existing save/load code keeps working).
-const EDIT = ["title", "release", "recognition", "status", "freeSpots", "details", "pin", "artwork", "advanced"];
+const BASICS = ["title", "status", "details", "pin", "artwork"];
+const SCHEDULE = ["release", "recognition", "freeSpots", "advanced"];
 const WHEEL = ["holds", "spins", "rpm", "duration", "power", "idle", "auto", "refresh", "draw"];
 const KEY = {
   ownerGroup: "top", editGroupTitle: "title", editReleaseTime: "release", wheelSchedule: "recognition", wheelState: "status",
@@ -45,11 +46,11 @@ export function mountCollectionTabs({ panel, $ }) {
   }
   for (const n of buckets.hide || []) n.style.display = "none";
   const mkPane = (keys) => { const d = document.createElement("div"); d.className = "collection-tab-pane"; for (const k of keys) for (const n of buckets[k] || []) d.append(n); return d; };
-  const editPane = mkPane(EDIT), wheelPane = mkPane(WHEEL);
+  const editPane = mkPane(BASICS), schedPane = mkPane(SCHEDULE), wheelPane = mkPane(WHEEL);
   const adv = document.createElement("details"); adv.style.margin = "18px 0";
   const sm = document.createElement("summary"); sm.textContent = "Advanced"; adv.append(sm);
   for (const n of [...(buckets.advanced || [])]) adv.append(n);
-  editPane.append(adv);
+  schedPane.append(adv);
   const footer = document.createElement("div"); footer.className = "collection-tab-footer"; footer.style.cssText = "margin-top:22px;padding-top:14px;border-top:1px solid #405140;display:flex;gap:10px;flex-wrap:wrap";
   for (const n of buckets.footer || []) footer.append(n);
   const banner = document.createElement("p"); banner.className = "notice"; banner.hidden = true;
@@ -61,25 +62,27 @@ export function mountCollectionTabs({ panel, $ }) {
   footer.prepend(publish, publishPush);
   const submit = footer.querySelector("button:not([type=button])"); if (submit) submit.textContent = "Save changes";
   if ($("saveAndComposePush")) $("saveAndComposePush").textContent = "Save & compose push";
-  form.append(...(buckets.top || []), banner, editPane, wheelPane, footer);
+  form.append(...(buckets.top || []), banner, editPane, schedPane, wheelPane, footer);
 
   // --- Tabs
   const bar = document.createElement("div"); bar.setAttribute("role", "tablist"); bar.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px;border-bottom:1px solid #405140";
-  const views = { new: [createCard], edit: [form, editPane], wheel: [form, wheelPane], past: [archiveCard] };
-  const tabs = [["new", "New group"], ["edit", "Edit group"], ["wheel", "Wheel settings"], ["past", "Past groups"]];
+  // Tabs that apply to the picked group come first; New group and Past groups do not use the picker.
+  const views = { edit: [form, editPane], schedule: [form, schedPane], wheel: [form, wheelPane], new: [createCard], past: [archiveCard] };
+  const tabs = [["edit", "Edit group"], ["schedule", "Schedule & rules"], ["wheel", "Wheel settings"], ["|"], ["new", "New group"], ["past", "Past groups"]];
   const btns = new Map();
   function select(name) {
-    for (const el of [createCard, form, archiveCard, editPane, wheelPane]) el.hidden = true;
+    for (const el of [createCard, form, archiveCard, editPane, schedPane, wheelPane]) el.hidden = true;
     for (const el of views[name]) el.hidden = false;
-    footer.hidden = name !== "edit" && name !== "wheel";
+    footer.hidden = !["edit", "schedule", "wheel"].includes(name);
     for (const [k, b] of btns) { b.setAttribute("aria-selected", String(k === name)); b.style.cssText = "padding:9px 14px;border:1px solid #405140;border-bottom:" + (k === name ? "2px solid #d4b466" : "1px solid #405140") + ";background:" + (k === name ? "#332a18" : "transparent") + ";color:#fff;border-radius:6px 6px 0 0;cursor:pointer"; }
     syncDraft();
   }
-  for (const [k, label] of tabs) { const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.textContent = label; b.onclick = () => select(k); btns.set(k, b); bar.append(b); }
+  for (const [k, label] of tabs) { if (k === "|") { const d = document.createElement("span"); d.className = "collection-tab-divider"; d.setAttribute("aria-hidden", "true"); d.style.cssText = "align-self:stretch;width:1px;margin:4px 8px;background:#6b7c6b"; bar.append(d); continue; } const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.textContent = label; b.onclick = () => select(k); btns.set(k, b); bar.append(b); }
+  const st = document.createElement("style"); st.textContent = "@media (max-width:760px){.collection-tab-divider{display:none}}"; bar.append(st);
   const first = panel.querySelector(".portal-layout") || panel.firstElementChild;
   panel.insertBefore(bar, panel.firstChild);
   function syncDraft() {
-    const draft = $("wheelState").value === "draft" && !form.hidden && !editPane.hidden || ($("wheelState").value === "draft" && !wheelPane.hidden);
+    const draft = $("wheelState").value === "draft" && !form.hidden;
     banner.hidden = !draft; publish.hidden = !draft; publishPush.hidden = !draft;
   }
   form.addEventListener("change", syncDraft); setInterval(() => { if (!document.hidden && !footer.hidden) syncDraft(); }, 1500);
