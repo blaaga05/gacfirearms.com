@@ -24,6 +24,6 @@
   </main>
   <dialog id="firearmPhotoViewer" class="photo-viewer" aria-label="Larger firearm photo"><button id="closePhotoViewer" class="photo-close" type="button" autofocus>Close photo</button><img id="firearmPhotoLarge" alt=""></dialog>
   <footer>© Gassett Arms Company LLC · Every firearm order is reviewed individually.</footer>
-  <script type="module" src="firearms-store.mjs?v=20261019-3"></script>
+  <script type="module" src="firearms-store.mjs?v=20261213-env"></script>
 <script>(()=>{const badge=document.getElementById('firearmsCartCount'),link=document.getElementById('firearmsCartLink');function refresh(){let n=0;try{n=JSON.parse(localStorage.getItem('gac-merch-cart-v1')||'[]').reduce((sum,item)=>sum+Math.max(0,Number(item.quantity)||0),0)}catch{}badge.textContent=String(n);badge.hidden=n<1;link.setAttribute('aria-label',n?('Go to merchandise and cart, '+n+' items'):'Go to merchandise and cart')}refresh();addEventListener('storage',refresh)})();</script></body>
 </html>

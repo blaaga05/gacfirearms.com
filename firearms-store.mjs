@@ -1,5 +1,4 @@
-const SUPABASE_URL="https://yuuagwxqhxiiybwjhome.supabase.co";
-const KEY="sb_publishable_iYZBPKMeGQlAnst_uXBsRA_V0UL4z8L";
+import {SUPABASE_URL,SUPABASE_KEY as KEY} from "./site-env.mjs?v=20261213";
 const products=document.getElementById("firearmProducts");
 const make=(tag,content)=>{const e=document.createElement(tag);if(content!==undefined)e.textContent=content;return e};
 const money=value=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value/100);

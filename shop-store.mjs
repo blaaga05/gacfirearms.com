@@ -1,8 +1,7 @@
 // One-page shop: firearms (FastBound catalog, hold-and-review checkout) plus gear and merchandise (cart).
 import {stockFor,firstInStockSize,stockLabel} from './merch-inventory.mjs?v=20261026-merch-first-in-stock';
 import {CART_KEY,addItem,safeCart} from './merch-cart.mjs?v=20261026-merch-payment-return-reconcile';
-const BASE="https://yuuagwxqhxiiybwjhome.supabase.co";
-const KEY="sb_publishable_iYZBPKMeGQlAnst_uXBsRA_V0UL4z8L";
+import {SUPABASE_URL as BASE,SUPABASE_KEY as KEY} from "./site-env.mjs?v=20261213";
 const $=id=>document.getElementById(id);
 const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
 const money=c=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
