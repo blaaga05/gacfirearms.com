@@ -1,6 +1,7 @@
 // GAC SKU format: GAC-[type][condition]-[maker]-[YY]-[NNNN]
 //   e.g. GAC-PIN-GLK-26-0001  (new Glock pistol, first SKU of 2026)
-// Preview only: nothing here writes to FastBound. Existing SKUs are always kept as they are.
+// Preview only: nothing here writes to FastBound. GAC SKUs already in place are kept; any other SKU
+// (e.g. a maker or distributor code entered earlier) gets a new GAC SKU that would replace it.
 
 const TYPE_RULES = [
   [/suppress|silenc/i, 'SP'],
@@ -49,7 +50,7 @@ const GAC_SKU = /^GAC-[A-Z]{2}[NU]-[A-Z0-9]{3}-(\d{2})-(\d{4})$/;
 export function isGacSku(sku) { return GAC_SKU.test(String(sku || '').trim()); }
 
 // items: FastBound inventory rows. Returns one entry per item with {item, current, suggested, reason}.
-// Blank SKUs get the next number for the year, in item-number order, after any GAC SKUs already used.
+// Blank or non-GAC SKUs get the next number for the year, in item-number order, after any GAC SKUs already used.
 export function previewSkus(items, now = new Date()) {
   const yy = String(now.getFullYear()).slice(-2);
   let next = 0;
@@ -61,8 +62,8 @@ export function previewSkus(items, now = new Date()) {
   const out = new Map();
   for (const item of ordered) {
     const current = String(item.sku || '').trim();
-    if (current) {
-      out.set(item, {item, current, suggested: null, reason: isGacSku(current) ? 'Already a GAC SKU' : 'Keeps its existing SKU'});
+    if (isGacSku(current)) {
+      out.set(item, {item, current, suggested: null, replaces: '', reason: 'Already a GAC SKU'});
       continue;
     }
     next += 1;
@@ -70,7 +71,7 @@ export function previewSkus(items, now = new Date()) {
     const notes = [];
     if (!String(item.condition || '').trim()) notes.push('condition blank in FastBound, treated as used');
     if (typeCode(item.firearm_type) === 'OT') notes.push('type not recognized');
-    out.set(item, {item, current: '', suggested, reason: notes.join('; ')});
+    out.set(item, {item, current, suggested, replaces: current, reason: notes.join('; ')});
   }
   return items.map(item => out.get(item));
 }
