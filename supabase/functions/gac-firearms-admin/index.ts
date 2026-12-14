@@ -6,6 +6,46 @@ const PHOTO_PREVIEW_ORIGIN = "https://feat-firearm-listing-photos.gacfirearms-co
 const TABLE = "gac_firearm_inventory";
 const columns = "fastbound_item_id,item_number,serial_number,manufacturer,model,caliber,firearm_type,condition,barrel_length,overall_length,manufacturer_part_number,upc,sku,fastbound_status_id,is_available,price_cents,public_description,photo_path,published,synced_at,photo_paths,specs,sale_price_cents,restricted_states";
 
+// ---- GAC SKU assignment (writes only the SKU, and an old code into MPN, back to FastBound) ----
+// Format GAC-[type][N/U]-[maker]-[YY]-[NNNN]. Keep in sync with /gac-sku.mjs used by the owner preview.
+const LIVE_PROJECT_REF = "yuuagwxqhxiiybwjhome"; // SKUs are written to FastBound only from the live project
+const SKU_WRITES_PER_SYNC = 5;
+const GAC_SKU = /^GAC-[A-Z]{2}[NU]-[A-Z0-9]{3}-(\d{2})-(\d{4})$/;
+const TYPE_RULES: [RegExp, string][] = [
+  [/suppress|silenc/i, "SP"], [/short.?barrel+ed.?rifle|\bsbr\b/i, "SR"], [/short.?barrel+ed.?shotgun|\bsbs\b/i, "SS"],
+  [/any.?other.?weapon|\baow\b/i, "AO"], [/machine.?gun/i, "MG"], [/destructive/i, "DD"], [/revolver/i, "RV"],
+  [/receiver|frame/i, "RF"], [/shotgun/i, "SG"], [/rifle|carbine/i, "RI"], [/pistol|handgun|derringer/i, "PI"],
+];
+const MAKERS: [RegExp, string][] = [
+  [/gassett|^gac\b/i, "GAC"], [/glock/i, "GLK"], [/sig\s*sauer|^sig\b/i, "SIG"], [/smith\s*&?\s*(and\s*)?wesson|^s\s*&\s*w/i, "SWS"],
+  [/^fn\b|fn\s*(herstal|america)/i, "FNH"], [/ruger/i, "RUG"], [/springfield/i, "SPR"], [/kimber/i, "KIM"],
+  [/magnum\s*research/i, "MRI"], [/heckler|^h\s*&\s*k|^hk\b/i, "HKK"], [/colt/i, "COL"], [/beretta/i, "BER"],
+  [/taurus/i, "TAU"], [/^cz\b|ceska/i, "CZU"], [/daniel\s*defense/i, "DDM"], [/palmetto|^psa\b/i, "PSA"],
+  [/mossberg/i, "MOS"], [/remington/i, "REM"], [/winchester/i, "WIN"], [/henry/i, "HEN"], [/savage/i, "SAV"],
+  [/walther/i, "WAL"], [/canik/i, "CAN"], [/staccato/i, "STA"], [/bergara/i, "BRG"], [/tikka|sako/i, "TIK"],
+  [/benelli/i, "BEN"], [/silencerco/i, "SCO"], [/dead\s*air/i, "DAA"], [/surefire/i, "SUR"], [/huxwrx/i, "HUX"],
+  [/b\s*&\s*t|brugger/i, "BTA"], [/derya/i, "DER"], [/gforce|g\s*force/i, "GFA"], [/bcm|bravo\s*company/i, "BCM"],
+  [/aero\s*precision/i, "AER"], [/radian/i, "RAD"], [/lwrc/i, "LWR"], [/shadow\s*systems/i, "SHS"], [/zev/i, "ZEV"],
+];
+const typeCode = (t: unknown) => { for (const [re, c] of TYPE_RULES) if (re.test(String(t || ""))) return c; return "OT"; };
+const conditionCode = (c: unknown) => /^\s*new\s*$/i.test(String(c || "")) ? "N" : "U";
+const makerCode = (m: unknown) => {
+  const name = String(m || "").trim();
+  for (const [re, c] of MAKERS) if (re.test(name)) return c;
+  return (name.toUpperCase().replace(/[^A-Z0-9]/g, "") + "XXX").slice(0, 3);
+};
+// Every field FastBound's Edit Item call accepts (it replaces the whole item, so all of them are sent back unchanged).
+const EDIT_FIELDS = ["externalId", "itemNumber", "doNotDispose", "manufacturer", "importer", "countryOfManufacture", "serial", "model",
+  "caliber", "type", "barrelLength", "totalLength", "condition", "cost", "price", "mpn", "upc", "sku", "location", "locationVerifiedUtc",
+  "acquire_Date", "acquisitionType", "acquire_PurchaseOrderNumber", "acquire_InvoiceNumber", "acquire_ShipmentTrackingNumber",
+  "dispose_Date", "dispositionType", "dispose_PurchaseOrderNumber", "dispose_InvoiceNumber", "dispose_ShipmentTrackingNumber",
+  "ttsn", "otsn", "submissionDate", "theftLoss_DiscoveredDate", "theftLoss_Type", "theftLoss_ATFIssuedIncidentNumber",
+  "theftLoss_PoliceIncidentNumber", "destroyed_Date", "destroyed_Description", "destroyed_Witness1", "destroyed_Witness2",
+  "lightspeedSystemID", "lightspeedSerialID", "lightspeedSaleID"];
+// Fields allowed to differ after the edit; every other field FastBound returns must be identical before vs after.
+const IGNORE_AFTER_EDIT = new Set(["sku", "mpn", "updateUtc", "quickCodeUrl", "attachments", "notes", "multipleSaleReports"]);
+const norm = (v: unknown) => v === undefined || v === null || v === "" ? null : typeof v === "object" ? JSON.stringify(v) : String(v);
+
 Deno.serve(async (req: Request) => {
   const requestOrigin = req.headers.get("origin") || "";
   const configuredOrigin = Deno.env.get("GAC_SITE_ORIGIN") || ORIGIN_DEFAULT;
@@ -44,6 +84,7 @@ Deno.serve(async (req: Request) => {
       signal: AbortSignal.timeout(10000),
     });
     if (!user.ok) return reply({ error: "Sign in again" }, 401);
+    const ownerEmail = String((await user.json().catch(() => ({})))?.email || "");
     const ownerResponse = await fetch(supabaseUrl + "/rest/v1/rpc/gac_is_owner", {
       method: "POST",
       headers: { ...authHeaders, "Content-Type": "application/json" },
@@ -97,6 +138,74 @@ Deno.serve(async (req: Request) => {
         if (items.length < pageSize || fetched.length >= records) break;
       }
 
+      // Assign GAC SKUs to in-stock firearms that don't have one yet (live site only).
+      const skuReport: { assigned: Record<string, string>[]; problems: string[]; stopped: boolean; enabled: boolean; remaining: number } =
+        { assigned: [], problems: [], stopped: false, enabled: supabaseUrl.includes(LIVE_PROJECT_REF), remaining: 0 };
+      const isAvailable = (x: Record<string, unknown>) => {
+        const st = x.status && typeof x.status === "object" ? x.status as Record<string, unknown> : {};
+        return Number(st.id) === 1 && !x.disposed && !x.deleted && !x.isTheftLoss && !x.isDestroyed && !x.doNotDispose;
+      };
+      const candidates = fetched.filter((x) => typeof x.id === "string" && isAvailable(x) && !GAC_SKU.test(String(x.sku || "").trim()))
+        .sort((a, b) => String(a.itemNumber || "").localeCompare(String(b.itemNumber || ""), undefined, { numeric: true }));
+      if (skuReport.enabled && candidates.length) {
+        if (!ownerEmail) skuReport.problems.push("Could not read your sign-in email for the FastBound audit log, so no SKUs were saved.");
+        const yy = String(new Date().getFullYear()).slice(-2);
+        let floor = 0;
+        for (const x of fetched) { const m = String(x.sku || "").trim().match(GAC_SKU); if (m && m[1] === yy) floor = Math.max(floor, Number(m[2])); }
+        const itemUrl = (id: string) => "https://cloud.fastbound.com/" + encodeURIComponent(account) + "/api/Items/" + encodeURIComponent(id);
+        const getItem = async (id: string) => {
+          const r = await fetch(itemUrl(id), { headers: { Authorization: auth, Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+          if (!r.ok) { await r.body?.cancel(); throw new Error("FastBound item read failed (" + r.status + ")"); }
+          return await r.json() as Record<string, unknown>;
+        };
+        for (const x of candidates.slice(0, ownerEmail ? SKU_WRITES_PER_SYNC : 0)) {
+          const label = [x.manufacturer, x.model].filter(Boolean).join(" ") + " (item " + (x.itemNumber || "?") + ")";
+          try {
+            const before = await getItem(x.id as string);
+            if (!isAvailable({ ...before, status: before.status }) || GAC_SKU.test(String(before.sku || "").trim())) continue;
+            const next = await db("rpc/gac_next_sku_number", { method: "POST", body: JSON.stringify({ p_year: yy, p_floor: floor }) });
+            if (!Number.isInteger(next) || next < 1 || next > 9999) throw new Error("SKU counter unavailable");
+            const sku = "GAC-" + typeCode(before.type) + conditionCode(before.condition) + "-" + makerCode(before.manufacturer) + "-" + yy + "-" + String(next).padStart(4, "0");
+            const oldSku = String(before.sku || "").trim();
+            const edit: Record<string, unknown> = {};
+            for (const f of EDIT_FIELDS) edit[f] = before[f] ?? null;
+            edit.totalLength = before.overallLength ?? before.totalLength ?? null; // GET's totalLength is deprecated; overallLength is current
+            for (const f of ["cost", "price"]) edit[f] = before[f] === null || before[f] === undefined ? null : String(before[f]);
+            edit.note = null;
+            edit.sku = sku;
+            let movedToMpn = false;
+            if (oldSku && !String(before.mpn || "").trim()) { edit.mpn = oldSku.slice(0, 50); movedToMpn = true; }
+            const put = await fetch(itemUrl(x.id as string), {
+              method: "PUT",
+              headers: { Authorization: auth, Accept: "application/json", "Content-Type": "application/json", "X-AuditUser": ownerEmail },
+              body: JSON.stringify(edit),
+              signal: AbortSignal.timeout(20000),
+            });
+            if (!put.ok) {
+              const detail = (await put.text().catch(() => "")).slice(0, 200);
+              skuReport.problems.push("FastBound did not accept the SKU for " + label + " (" + put.status + (detail ? ": " + detail : "") + "). Nothing was changed on it.");
+              skuReport.stopped = true;
+              break;
+            }
+            await put.body?.cancel();
+            const after = await getItem(x.id as string);
+            const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((f) => !IGNORE_AFTER_EDIT.has(f) && norm(before[f]) !== norm(after[f]));
+            if (changed.length || after.sku !== sku) {
+              skuReport.problems.push("Safety stop on " + label + ": " + (changed.length ? "these fields changed unexpectedly: " + changed.join(", ") : "the SKU did not save") + ". Check this item in FastBound. No other items were edited.");
+              skuReport.stopped = true;
+              break;
+            }
+            x.sku = after.sku; x.mpn = after.mpn;
+            skuReport.assigned.push({ item: label, sku, replaced: oldSku, mpn: movedToMpn ? "moved to MPN" : (oldSku ? "MPN already set; old code not kept" : "") });
+          } catch (e) {
+            skuReport.problems.push("SKU not saved for " + label + ": " + (e instanceof Error ? e.message : "unexpected error") + ".");
+            skuReport.stopped = true;
+            break;
+          }
+        }
+      }
+      skuReport.remaining = Math.max(0, candidates.length - skuReport.assigned.length);
+
       const existing = await db(TABLE + "?select=fastbound_item_id,price_cents,public_description,published");
       const existingById = new Map(existing.map((x: Record<string, unknown>) => [x.fastbound_item_id, x]));
       const syncedAt = new Date().toISOString();
@@ -140,7 +249,7 @@ Deno.serve(async (req: Request) => {
         });
         imported += rows.length;
       }
-      return reply({ success: true, imported, syncedAt });
+      return reply({ success: true, imported, syncedAt, skus: skuReport });
     }
 
     if (body.action === "list") {
