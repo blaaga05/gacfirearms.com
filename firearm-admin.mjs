@@ -1,10 +1,29 @@
 const $=(root,id)=>root.querySelector("#"+id)||document.getElementById(id);
 const money=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 const text=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node};
+import {previewSkus} from "./gac-sku.mjs?v=20261213-preview1";
 
 export function mountFirearmAdmin({client,addAdmin,action,status,onNewOrders=()=>{}}){
   const panel=addAdmin("firearms","Firearm inventory",'<div class="card"><h2>Firearm order requests</h2><p>Requests are not paid orders or inventory reservations. Review the transfer details and contact the customer directly.</p><button id="firearmOrdersRefresh" type="button" class="secondary">Refresh requests</button><div id="firearmOrders"></div></div><div class="card"><h2>Serialized firearms</h2><p>Sync items from FastBound, set a public price and description, and choose which available items appear in the separate Firearms store. Serial numbers stay in this owner panel.</p><button id="firearmSync" type="button">Sync FastBound inventory</button><p id="firearmSyncStatus" role="status"></p><label for="firearmPick">Inventory item</label><select id="firearmPick"></select><form id="firearmEdit"><label for="firearmPrice">Website price ($)</label><input id="firearmPrice" type="number" min="0.01" max="1000000" step="0.01" required><label for="firearmDescription">Public description</label><textarea id="firearmDescription" maxlength="3000"></textarea><label for="firearmSalePrice">Sale price ($, optional)</label><input id="firearmSalePrice" type="number" min="0.01" max="1000000" step="0.01" placeholder="Leave blank for no sale"><p class="small">When set and lower than the website price, the shop shows the regular price crossed out and checkout charges the sale price.</p><label for="firearmPhoto">Listing photos (up to 8 · saved as WebP · the first photo is the main one)</label><input id="firearmPhoto" type="file" accept="image/jpeg,image/png,image/webp" multiple><p id="firearmPhotoStatus" role="status"></p><div id="firearmPhotos" style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px"></div><h3>Specifications</h3><p class="small">Fill in what applies; blank fields are hidden on the gun\'s page.</p><div id="firearmSpecs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px"></div><label for="firearmRestricted">Restricted states (won\'t ship to)</label><input id="firearmRestricted" type="text" maxlength="300" placeholder="e.g. CA, NY, NJ" autocomplete="off"><p class="small">Two-letter state codes separated by commas. Checkout refuses buyers who live in, or dealers located in, these states.</p><label class="check"><input id="firearmPublished" type="checkbox"><span>Publish on the Firearms page</span></label><button id="firearmSave">Save listing</button><p id="firearmEditStatus" role="status"></p></form></div><div class="card"><h2>Firearm shipping &amp; tax</h2><label for="firearmShippingCents">Flat shipping charge per firearm order ($)</label><input id="firearmShippingCents" type="number" min="0" max="10000" step="0.01" value="0"><p class="meta">Charged when the firearm ships to the buyer\'s dealer. Local pickup has no shipping charge.</p><h3>Sales tax (automatic)</h3><p class="meta">Checkout works out the tax for you: out-of-state dealer = no tax; Georgia dealer = that dealer\'s county rate; local pickup = Houston County rate.</p><label class="check"><input id="firearmTaxShipping" type="checkbox"><span>Charge Georgia sales tax on shipping</span></label><button id="firearmPricingSave" type="button">Save shipping &amp; tax</button><p id="firearmPricingStatus" role="status"></p></div>');
   let owner=false,epoch=0,items=[],orders=[],photos=[];
+  // GAC SKU preview (read-only): shows the SKU each synced firearm would get. Nothing is written to FastBound.
+  const skuCard=document.createElement("div");skuCard.className="card sku-preview";
+  skuCard.innerHTML='<h2>GAC SKU preview</h2><p>Suggested SKUs for in-stock firearms with a blank SKU in FastBound. Format: GAC-[type][N new / U used]-[maker]-[year]-[number]. Firearms that already have a SKU keep it. <strong>Preview only — nothing is saved to FastBound.</strong></p><div class="sku-preview-list" id="skuPreviewList"></div>';
+  panel.append(skuCard);
+  {const st=document.createElement("style");st.textContent=".sku-preview-list{display:grid;gap:10px}.sku-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 14px;border:1px solid #33433a;border-radius:10px;background:#0c120e}.sku-row .sku-gun{font-weight:700;color:#eef2ec;overflow-wrap:anywhere}.sku-row .sku-meta{grid-column:1/-1;font-size:12px;color:#8fa496}.sku-row code{font:700 14px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;padding:5px 8px;border-radius:6px;background:#1b251f;border:1px solid #3d5245;color:#dfe9e1;white-space:nowrap}.sku-row code.sku-new{border-color:#8a7440;color:#f3dfa6;background:#221c0e}.sku-row .sku-note{grid-column:1/-1;font-size:12px;color:#d9b56a}@media(max-width:560px){.sku-row{grid-template-columns:1fr}}";document.head.append(st);}
+  function renderSkuPreview(){
+    const host=$(skuCard,"skuPreviewList");host.replaceChildren();
+    const rows=previewSkus(items.filter(x=>x.is_available));
+    if(!rows.length){host.append(text("p","No in-stock firearms synced from FastBound yet."));return;}
+    for(const r of rows){
+      const row=document.createElement("div");row.className="sku-row";
+      const code=text("code",r.suggested||r.current);if(r.suggested)code.className="sku-new";
+      row.append(text("span",[r.item.manufacturer,r.item.model].filter(Boolean).join(" ")),code);row.firstChild.className="sku-gun";
+      row.append(text("span","Item "+(r.item.item_number||"—")+" · "+(r.item.firearm_type||"Type blank")+" · "+(r.item.condition||"Condition blank")+" · "+(r.suggested?"Suggested — not saved":r.reason)));row.lastChild.className="sku-meta";
+      if(r.suggested&&r.reason){const n=text("span","Check: "+r.reason);n.className="sku-note";row.append(n);}
+      host.append(row);
+    }
+  }
   const SPEC_FIELDS=[["capacity","Capacity","e.g. 13 + 1"],["action","Action","e.g. Striker fired"],["finish","Finish","e.g. Black"],["sights","Sights","e.g. Fixed white dot"],["weight","Weight","e.g. 19 oz"],["magazines","Magazines included","e.g. 2"]];
   const STATES=new Set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" "));
   const publicUrl=path=>client.storage.from("gac-product-images").getPublicUrl(path).data.publicUrl;
@@ -80,7 +99,7 @@ export function mountFirearmAdmin({client,addAdmin,action,status,onNewOrders=()=
     const version=epoch,data=await read("list");if(!owner||version!==epoch)return;
     items=data.items||[];const pick=$(panel,"firearmPick");const old=pick.value;pick.replaceChildren();
     for(const item of items){const option=document.createElement("option");option.value=item.fastbound_item_id;option.textContent=[item.manufacturer,item.model,item.serial_number,item.is_available?"Available":"Unavailable"].filter(Boolean).join(" · ");pick.append(option);}
-    pick.value=items.some(x=>x.fastbound_item_id===old)?old:(items[0]?.fastbound_item_id||"");edit(selected());
+    pick.value=items.some(x=>x.fastbound_item_id===old)?old:(items[0]?.fastbound_item_id||"");edit(selected());renderSkuPreview();
   }
   async function loadOrders(){
     const version=epoch,data=await read("orders");if(!owner||version!==epoch)return;
