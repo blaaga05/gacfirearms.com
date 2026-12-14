@@ -47,22 +47,32 @@ Deno.serve(async (req: Request) => {
     const dbHeaders = { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" };
     const base = supabaseUrl + "/rest/v1/" + TABLE;
     if (body.action === "get") {
-      const result = await fetch(base + "?select=shipping_cents,tax_rates,updated_at&singleton=eq.true", {
+      const result = await fetch(base + "?select=shipping_cents,tax_rates,blocked_states,updated_at&singleton=eq.true", {
         headers: dbHeaders, signal: AbortSignal.timeout(10000),
       });
       if (!result.ok) return reply({ error: "Pricing settings could not be loaded" }, 502);
       const rows = await result.json();
-      return reply(rows[0] || { shipping_cents: 0, tax_rates: [], updated_at: null });
+      return reply(rows[0] || { shipping_cents: 0, tax_rates: [], blocked_states: [], updated_at: null });
     }
 
     let pricing;
     try { pricing = normalizeFirearmPricing(body); }
     catch (error) { return reply({ error: error.message }, 400); }
     const { shippingCents, taxRates } = pricing;
+    // Store-wide "do not ship" states. Only changed when the request includes the list.
+    let blockedStates: string[] | undefined;
+    if (body.blockedStates !== undefined) {
+      const valid = new Set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" "));
+      if (!Array.isArray(body.blockedStates) || body.blockedStates.length > 60 ||
+          body.blockedStates.some((x: unknown) => typeof x !== "string" || !valid.has(x))) {
+        return reply({ error: "Do-not-ship states must be two-letter state codes like CA, NY." }, 400);
+      }
+      blockedStates = [...new Set(body.blockedStates as string[])].sort();
+    }
 
     const saved = await fetch(base + "?on_conflict=singleton", {
       method: "POST", headers: { ...dbHeaders, Prefer: "resolution=merge-duplicates,return=representation" },
-      body: JSON.stringify({ singleton: true, shipping_cents: shippingCents, tax_rates: taxRates, updated_by: (await user.json()).id, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ singleton: true, shipping_cents: shippingCents, tax_rates: taxRates, ...(blockedStates ? { blocked_states: blockedStates } : {}), updated_by: (await user.json()).id, updated_at: new Date().toISOString() }),
       signal: AbortSignal.timeout(10000),
     });
     if (!saved.ok) return reply({ error: "Pricing settings could not be saved." }, 502);
