@@ -12,6 +12,8 @@ const CACHE_NAME = 'gac-member-images-v1';
 const CACHE_PREFIX = '/__gac-member-image/';
 const objectUrls = new Map();
 const MARK = '/assets/gac-mark-transparent.svg';
+// Same test the database uses: minis never count toward collection totals, ranks or missed streaks.
+const isMini = name => /(^|[^a-z0-9])mini([^a-z0-9]|$)/i.test(String(name || ''));
 
 function h(tag, className, text) {
   const node = document.createElement(tag);
@@ -182,7 +184,7 @@ export function renderLogoVault(container, groups, opts) {
 
   const list = [...groups].sort((a, b) => a.callsign.localeCompare(b.callsign));
   const allNumbers = list.reduce((n, g) => n + [...g.collections.values()].reduce((m, s) => m + s.size, 0), 0);
-  const allCollections = new Set(list.flatMap(g => [...g.collections.keys()])).size;
+  const allCollections = new Set(list.flatMap(g => [...g.collections.keys()]).filter(name => !isMini(name))).size;
 
   const head = h('div', 'lv-head');
   const intro = h('div');
@@ -365,7 +367,7 @@ export function renderWinnersCircle(container, rows, opts) {
   injectStyles();
   container.replaceChildren();
 
-  const groups = new Set(rows.map(r => r.group_callsign));
+  const groups = new Set(rows.map(r => r.group_callsign).filter(name => !isMini(name)));
   const latest = rows[0];
   const hero = h('section', 'wc-hero');
   hero.innerHTML = LAUREL;
