@@ -83,6 +83,15 @@ function injectStyles() {
 .lv-total{min-width:84px;padding:10px 12px;border:1px solid #2c3a31;border-radius:10px;background:#0c120e;text-align:center}
 .lv-total b{display:block;font-size:22px;color:#eef2ec;font-variant-numeric:tabular-nums}
 .lv-total span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#7f9486}
+.lv-total{display:flex;flex-direction:column;justify-content:center;gap:2px}
+.lv-total.lv-rank b{font-size:15px;line-height:1.2;letter-spacing:.01em;overflow-wrap:normal;word-break:normal;hyphens:none}
+.lv-total.lv-rank.none b{color:#7f9486}
+.lv-progress{flex-basis:100%;display:grid;gap:6px;margin-top:2px}
+.lv-progress[hidden]{display:none}
+.lv-bar{height:3px;border-radius:99px;background:#1b251f;overflow:hidden}
+.lv-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4e6b57,#9fc3a9);transition:width .4s}
+.lv-progress p{margin:0!important;font-size:12px!important;letter-spacing:.02em;color:#7f9486!important;max-width:none!important}
+.lv-progress p.lv-keep{color:#b9a774!important}
 .lv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .lv-card{position:relative;overflow:hidden;border:1px solid #33433a;border-radius:14px;padding:20px;
  background:linear-gradient(155deg,#18211b 0%,#0e1410 55%,#0b0f0c 100%);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 12px 28px rgba(0,0,0,.35)}
@@ -157,7 +166,7 @@ function injectStyles() {
 .wc-note{margin:12px 0 0;font-size:11px;color:#7d7357}
 .wc-empty{text-align:center;padding:26px 16px;border:1px dashed #5d4c26;border-radius:14px;color:#c4b996}
 .wc-empty .wc-laurel{width:130px;opacity:.6}
-@media(max-width:560px){.lv-grid{grid-template-columns:1fr}.lv-totals{width:100%}.lv-total{flex:1;min-width:0}.wc-hero h2{font-size:27px}.wc-medal{width:54px;height:54px}.wc-group{font-size:16px}}
+@media(max-width:560px){.lv-grid{grid-template-columns:1fr}.lv-totals{width:100%}.lv-total{flex:1;min-width:0;padding:10px 6px}.lv-total span{letter-spacing:.12em}.wc-hero h2{font-size:27px}.wc-medal{width:54px;height:54px}.wc-group{font-size:16px}}
 `;
   document.head.append(style);
 }
@@ -180,11 +189,22 @@ export function renderLogoVault(container, groups, opts) {
   intro.append(h('div', 'lv-kicker', 'Digital logo vault'),
     h('p', '', 'One official GAC logo per callsign, saved with every number you own. Previews load only when you tap them and stay saved on this device.'));
   const totals = h('div', 'lv-totals');
-  for (const [value, label] of [[list.length, list.length === 1 ? 'Callsign' : 'Callsigns'], [allNumbers, 'Numbers'], [allCollections, allCollections === 1 ? 'Collection' : 'Collections']]) {
+  // Each account has one callsign, so the first tile shows the member's rank instead.
+  const rankTile = h('div', 'lv-total lv-rank none');
+  const rankValue = h('b', '', '—');
+  rankTile.append(rankValue, h('span', '', 'Rank'));
+  totals.append(rankTile);
+  for (const [value, label] of [[allNumbers, 'Numbers'], [allCollections, allCollections === 1 ? 'Collection' : 'Collections']]) {
     const t = h('div', 'lv-total'); t.append(h('b', '', String(value)), h('span', '', label)); totals.append(t);
   }
-  head.append(intro, totals);
+  const progress = h('div', 'lv-progress'); progress.hidden = true;
+  head.append(intro, totals, progress);
   container.append(head);
+  if (opts.loadRank) {
+    Promise.resolve().then(opts.loadRank).then(rank => {
+      if (rank && container.contains(rankTile)) renderRank(rank, rankTile, rankValue, progress);
+    }).catch(() => { /* rank stays as a dash */ });
+  }
 
   if (!list.length) {
     const empty = h('div', 'lv-empty');
@@ -197,6 +217,36 @@ export function renderLogoVault(container, groups, opts) {
   const grid = h('div', 'lv-grid');
   for (const group of list) grid.append(logoCard(group, opts));
   container.append(grid);
+}
+
+// Finished-collection count where each rank starts (before any missed-collection drop).
+const RANK_FLOORS = {Regular: 5, Dedicated: 10, Veteran: 20, 'GAC Legend': 35};
+
+function renderRank(rank, tile, value, progress) {
+  if (rank.badge_label) { value.textContent = rank.badge_label; tile.classList.remove('none'); }
+  const lines = [];
+  const played = Number(rank.groups_played) || 0;
+  const open = Number(rank.groups_open) || 0;
+  let pct = null;
+  if (!rank.next_label) {
+    lines.push(h('p', '', 'Highest rank reached'));
+  } else {
+    const remaining = Number(rank.next_needed) - open;
+    if (remaining <= 0) lines.push(h('p', '', rank.next_label + ' unlocks when your current collection closes'));
+    else lines.push(h('p', '', remaining + ' more collection' + (remaining === 1 ? '' : 's') + ' to ' + rank.next_label));
+    const target = played + Number(rank.next_needed);
+    const floors = Object.values(RANK_FLOORS).filter(f => f < target);
+    const start = Math.min(played, floors.length ? Math.max(...floors) : 0);
+    pct = target > start ? Math.max(4, Math.min(100, ((played + open - start) / (target - start)) * 100)) : 100;
+  }
+  const missesLeft = rank.misses_left == null ? null : Number(rank.misses_left);
+  if (rank.badge_label && rank.badge_key !== 'first_mission' && open === 0 && missesLeft !== null && missesLeft <= 2) {
+    lines.push(h('p', 'lv-keep', 'Join ' + (missesLeft === 1 ? 'the next collection' : 'one of the next ' + missesLeft + ' collections') + ' to keep ' + rank.badge_label));
+  }
+  progress.replaceChildren();
+  if (pct !== null) { const bar = h('div', 'lv-bar'); const fill = h('i'); fill.style.width = pct.toFixed(1) + '%'; bar.append(fill); progress.append(bar); }
+  progress.append(...lines);
+  progress.hidden = !lines.length;
 }
 
 function logoCard(group, opts) {
