@@ -120,7 +120,7 @@ function injectStyles() {
 .wc-hero{position:relative;overflow:hidden;text-align:center;padding:30px 18px 24px;margin:-6px 0 20px;border-radius:16px;border:1px solid #5d4c26;
  background:radial-gradient(ellipse at 50% 0%,rgba(214,178,94,.22),transparent 60%),linear-gradient(180deg,#17140c,#0d0f0b)}
 .wc-hero::after{content:"";position:absolute;left:10%;right:10%;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#d6b25e,transparent)}
-.wc-laurel{width:132px;height:auto;display:block;margin:0 auto 6px;color:#d6b25e;filter:drop-shadow(0 2px 10px rgba(214,178,94,.35))}
+.wc-laurel{position:relative;width:190px;margin:0 auto 4px;color:#d6b25e;filter:drop-shadow(0 2px 10px rgba(214,178,94,.35))}.wc-laurel-svg{display:block;width:100%;height:auto}.wc-crest-mark{position:absolute;left:50%;top:52%;width:44%;transform:translate(-50%,-50%);filter:sepia(.85) saturate(1.5) hue-rotate(-6deg) brightness(1.08) drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .wc-kicker{color:#d6b25e;text-transform:uppercase;letter-spacing:.32em;font-size:11px;font-weight:700}
 .wc-hero h2{margin:6px 0 8px;font-size:32px;letter-spacing:.04em;color:#f8f1dd}
 .wc-hero p{margin:0 auto;max-width:520px;color:#c4b996;font-size:14px;line-height:1.55}
@@ -156,7 +156,7 @@ function injectStyles() {
 .wc-fig button{margin:0!important;padding:10px 8px!important;font-size:13px;border-radius:8px!important;background:transparent!important;border:1px solid #8a7440!important;color:#f3dfa6!important}
 .wc-note{margin:12px 0 0;font-size:11px;color:#7d7357}
 .wc-empty{text-align:center;padding:26px 16px;border:1px dashed #5d4c26;border-radius:14px;color:#c4b996}
-.wc-empty .wc-laurel{width:96px;opacity:.55}
+.wc-empty .wc-laurel{width:130px;opacity:.6}
 @media(max-width:560px){.lv-grid{grid-template-columns:1fr}.lv-totals{width:100%}.lv-total{flex:1;min-width:0}.wc-hero h2{font-size:27px}.wc-medal{width:54px;height:54px}.wc-group{font-size:16px}}
 `;
   document.head.append(style);
@@ -278,15 +278,33 @@ function logoCard(group, opts) {
 
 /* ---------------- Winner's Circle ---------------- */
 
-const LAUREL = `<svg class="wc-laurel" viewBox="0 0 140 70" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-<path d="M70 62c-14 0-30-8-38-24M70 62c14 0 30-8 38-24"/>
-${[0, 1, 2, 3, 4].map(i => {
-    const t = i / 4, x = 34 + t * 30, y = 40 + Math.sin(t * Math.PI * .9) * 18 - t * 4;
-    return `<ellipse cx="${(x - 2).toFixed(1)}" cy="${(y - 9).toFixed(1)}" rx="4" ry="9" transform="rotate(${(-40 + t * 30).toFixed(0)} ${(x - 2).toFixed(1)} ${(y - 9).toFixed(1)})" fill="currentColor" fill-opacity=".25"/>` +
-      `<ellipse cx="${(140 - x + 2).toFixed(1)}" cy="${(y - 9).toFixed(1)}" rx="4" ry="9" transform="rotate(${(40 - t * 30).toFixed(0)} ${(140 - x + 2).toFixed(1)} ${(y - 9).toFixed(1)})" fill="currentColor" fill-opacity=".25"/>`;
-  }).join('')}
-<path d="M62 14l8-9 8 9-8 7z" fill="currentColor" fill-opacity=".9" stroke="none"/>
-</svg>`;
+function laurelSvg() {
+  const cx = 100, cy = 64, r = 54, d2r = Math.PI / 180;
+  const pts = [];
+  for (let deg = 98; deg <= 236; deg += 2) pts.push(deg);
+  let stems = '', leaves = '';
+  for (const side of [1, -1]) {
+    const X = x => side === 1 ? x : 200 - x;
+    const path = pts.map((deg, i) => (i ? 'L' : 'M') + X(cx + r * Math.cos(deg * d2r)).toFixed(1) + ' ' + (cy + r * Math.sin(deg * d2r)).toFixed(1)).join(' ');
+    stems += `<path d="${path}" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+    for (let deg = 106; deg <= 230; deg += 12) {
+      const a = deg * d2r, px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+      const tan = Math.atan2(Math.cos(a), -Math.sin(a)) / d2r; // direction of travel up the branch
+      for (const [off, op] of [[-34, .95], [34, .6]]) {
+        const ang = tan + off, lx = px + 7 * Math.cos(ang * d2r), ly = py + 7 * Math.sin(ang * d2r);
+        const fx = X(lx), fang = side === 1 ? ang : 180 - ang;
+        leaves += `<ellipse cx="${fx.toFixed(1)}" cy="${ly.toFixed(1)}" rx="7.5" ry="2.9" transform="rotate(${fang.toFixed(0)} ${fx.toFixed(1)} ${ly.toFixed(1)})" fill="currentColor" fill-opacity="${op}"/>`;
+      }
+    }
+    const tip = 240 * d2r, tx = cx + r * Math.cos(tip), ty = cy + r * Math.sin(tip), ta = Math.atan2(Math.cos(tip), -Math.sin(tip)) / d2r;
+    const fx = X(tx + 5 * Math.cos(ta * d2r)), fy = ty + 5 * Math.sin(ta * d2r);
+    leaves += `<ellipse cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" rx="7" ry="2.8" transform="rotate(${(side === 1 ? ta : 180 - ta).toFixed(0)} ${fx.toFixed(1)} ${fy.toFixed(1)})" fill="currentColor"/>`;
+  }
+  return `<svg class="wc-laurel-svg" viewBox="0 0 200 128" aria-hidden="true">${stems}${leaves}
+<path d="M86 21 L89.5 7 L95.5 14.5 L100 3 L104.5 14.5 L110.5 7 L114 21 Z" fill="currentColor"/><rect x="86" y="22" width="28" height="3.6" rx="1.5" fill="currentColor"/>
+<path d="M90 121 q10 -7 20 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+}
+const LAUREL = `<div class="wc-laurel">${laurelSvg()}<img class="wc-crest-mark" src="/assets/gac-mark-transparent.svg" alt="GAC"></div>`;
 
 export function winnersCircleShell() {
   injectStyles();
