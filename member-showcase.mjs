@@ -1,0 +1,374 @@
+// Member showcase: "Digital logo vault" (My logos) and "Winner's Circle" (My recognition).
+//
+// Storage-friendly by design:
+// - Nothing on these pages pulls an image from Supabase until the member taps Preview, opens a
+//   recognition, or downloads. Emblems and decorations are static site assets or inline SVG.
+// - Every Supabase image is saved in the browser cache the first time it loads, keyed by its storage
+//   path. Storage paths never change (each upload gets a new random name), so a preview, a re-open
+//   or a download on the same device never downloads the same file from Supabase twice.
+// - The image cache is cleared on sign-out so the next person on the device starts clean.
+
+const CACHE_NAME = 'gac-member-images-v1';
+const CACHE_PREFIX = '/__gac-member-image/';
+const objectUrls = new Map();
+const MARK = '/assets/gac-mark-transparent.svg';
+
+function h(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+async function openCache() {
+  try { return globalThis.caches ? await caches.open(CACHE_NAME) : null; } catch { return null; }
+}
+
+function cacheKey(path) {
+  return location.origin + CACHE_PREFIX + encodeURIComponent(path);
+}
+
+// Returns the image as a Blob. Site assets load straight from the site; storage files load from
+// the device cache when present, otherwise once from Supabase (getUrl signs the link) and are saved.
+export async function cachedImageBlob(path, getUrl) {
+  if (!path || path.startsWith('/assets/')) {
+    const res = await fetch(path || (await getUrl()));
+    if (!res.ok) throw Error('Unable to load the saved image. Please retry.');
+    return res.blob();
+  }
+  const cache = await openCache();
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey(path));
+      if (hit) return await hit.blob();
+    } catch { /* fall through to a fresh load */ }
+  }
+  const res = await fetch(await getUrl());
+  if (!res.ok) throw Error('Unable to load the saved image. Please retry.');
+  const blob = await res.blob();
+  if (cache) {
+    try { await cache.put(cacheKey(path), new Response(blob, {headers: {'content-type': blob.type || 'image/webp'}})); } catch { /* storage full or private mode */ }
+  }
+  return blob;
+}
+
+// Returns a page-local URL for an <img>, reusing one object URL per path for the whole visit.
+export function cachedImageUrl(path, getUrl) {
+  if (!path || path.startsWith('/assets/')) return Promise.resolve(getUrl());
+  if (!objectUrls.has(path)) {
+    const pending = cachedImageBlob(path, getUrl).then(blob => URL.createObjectURL(blob));
+    pending.catch(() => objectUrls.delete(path));
+    objectUrls.set(path, pending);
+  }
+  return objectUrls.get(path);
+}
+
+export async function clearMemberImageCache() {
+  for (const pending of objectUrls.values()) pending.then(url => URL.revokeObjectURL(url)).catch(() => {});
+  objectUrls.clear();
+  try { if (globalThis.caches) await caches.delete(CACHE_NAME); } catch { /* nothing cached */ }
+}
+
+let styled = false;
+function injectStyles() {
+  if (styled) return;
+  styled = true;
+  const style = document.createElement('style');
+  style.textContent = `
+/* ---------- Digital logo vault ---------- */
+.lv-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin:4px 0 18px}
+.lv-head p{margin:6px 0 0;color:#9fb0a4;font-size:14px;max-width:520px;line-height:1.5}
+.lv-kicker{color:#91b19d;text-transform:uppercase;letter-spacing:.22em;font-size:11px;font-weight:700}
+.lv-totals{display:flex;gap:8px}
+.lv-total{min-width:84px;padding:10px 12px;border:1px solid #2c3a31;border-radius:10px;background:#0c120e;text-align:center}
+.lv-total b{display:block;font-size:22px;color:#eef2ec;font-variant-numeric:tabular-nums}
+.lv-total span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#7f9486}
+.lv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.lv-card{position:relative;overflow:hidden;border:1px solid #33433a;border-radius:14px;padding:20px;
+ background:linear-gradient(155deg,#18211b 0%,#0e1410 55%,#0b0f0c 100%);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 12px 28px rgba(0,0,0,.35)}
+.lv-card::before{content:"";position:absolute;inset:0;pointer-events:none;
+ background:repeating-linear-gradient(135deg,rgba(255,255,255,.018) 0 2px,transparent 2px 7px)}
+.lv-card::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#c9cdc9,transparent);opacity:.55}
+.lv-top{position:relative;display:flex;align-items:center;gap:14px}
+.lv-mark{width:58px;height:58px;flex:none;padding:9px;border-radius:12px;border:1px solid #3a4a40;background:radial-gradient(circle at 30% 25%,#26302a,#0c110e);object-fit:contain}
+.lv-id{min-width:0;flex:1}
+.lv-label{display:block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#7f9486}
+.lv-callsign{display:block;font-size:24px;letter-spacing:.08em;color:#f2f4f0;overflow-wrap:anywhere;line-height:1.15}
+.lv-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lv-tag{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:3px 8px;border-radius:99px;border:1px solid #4e6b57;color:#b9d3bf;background:#132018}
+.lv-tag.warn{border-color:#8a7440;color:#f0d79a;background:#251e0e}
+.lv-tag.test{border-color:#6a6f73;color:#c9cdd0;background:#1a1d20}
+.lv-divider{position:relative;height:1px;margin:16px 0 12px;background:linear-gradient(90deg,#3a4a40,transparent)}
+.lv-colls{position:relative;display:grid;gap:10px}
+.lv-coll{display:grid;gap:6px}
+.lv-coll-name{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#a9bbae}
+.lv-nums{display:flex;flex-wrap:wrap;gap:6px}
+.lv-num{font:700 13px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:6px 8px;border-radius:6px;color:#e8ece6;background:#1b251f;border:1px solid #33433a}
+.lv-more{margin:2px 0 0!important;padding:6px 0!important;border:0!important;background:none!important;color:#9fc3a9!important;font-size:13px;text-decoration:underline;cursor:pointer;justify-self:start}
+.lv-preview{position:relative;margin-top:14px;border-radius:12px;border:1px solid #2f3d34;background:#070a08;display:grid;place-items:center;padding:12px;min-height:120px}
+.lv-preview img{display:block;max-width:100%;max-height:360px;border-radius:8px;object-fit:contain}
+.lv-preview .lv-loading{color:#7f9486;font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+.lv-actions{position:relative;display:flex;gap:10px;margin-top:16px}
+.lv-actions button{flex:1;margin:0!important;border-radius:8px!important;padding:12px 14px!important;font-size:14px}
+.lv-actions .lv-primary{background:linear-gradient(180deg,#dfe3dc,#b9beb7)!important;color:#0b0f0c!important;border:1px solid #e9ece6!important;letter-spacing:.04em}
+.lv-actions .lv-ghost{background:transparent!important;border:1px solid #4a5c50!important;color:#dce6dd!important}
+.lv-note{position:relative;margin:10px 0 0;font-size:11px;color:#6f8276}
+.lv-empty{display:grid;justify-items:center;gap:10px;text-align:center;padding:34px 16px;border:1px dashed #33433a;border-radius:14px;color:#9fb0a4}
+.lv-empty img{width:64px;opacity:.6}
+
+/* ---------- Winner's Circle ---------- */
+.wc-hero{position:relative;overflow:hidden;text-align:center;padding:30px 18px 24px;margin:-6px 0 20px;border-radius:16px;border:1px solid #5d4c26;
+ background:radial-gradient(ellipse at 50% 0%,rgba(214,178,94,.22),transparent 60%),linear-gradient(180deg,#17140c,#0d0f0b)}
+.wc-hero::after{content:"";position:absolute;left:10%;right:10%;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#d6b25e,transparent)}
+.wc-laurel{width:132px;height:auto;display:block;margin:0 auto 6px;color:#d6b25e;filter:drop-shadow(0 2px 10px rgba(214,178,94,.35))}
+.wc-kicker{color:#d6b25e;text-transform:uppercase;letter-spacing:.32em;font-size:11px;font-weight:700}
+.wc-hero h2{margin:6px 0 8px;font-size:32px;letter-spacing:.04em;color:#f8f1dd}
+.wc-hero p{margin:0 auto;max-width:520px;color:#c4b996;font-size:14px;line-height:1.55}
+.wc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:460px;margin:18px auto 0}
+.wc-stat{padding:10px 6px;border:1px solid #4a3d20;border-radius:10px;background:rgba(10,10,7,.6)}
+.wc-stat b{display:block;font-size:22px;color:#f3dfa6;font-variant-numeric:tabular-nums}
+.wc-stat span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#a8966a}
+.wc-list{display:grid;gap:12px}
+.wc-award{border:1px solid #3d3522;border-radius:14px;background:linear-gradient(160deg,#16140e,#0d0f0c);overflow:hidden}
+.wc-award[open]{border-color:#8a7440;box-shadow:0 0 0 1px rgba(214,178,94,.15),0 14px 30px rgba(0,0,0,.4)}
+.wc-award.wc-latest{border-color:#b8954a;background:linear-gradient(160deg,#221c0e,#0f100c)}
+.wc-award>summary{list-style:none;display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer}
+.wc-award>summary::-webkit-details-marker{display:none}
+.wc-medal{position:relative;flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;
+ background:conic-gradient(from 210deg,#8a6a2a,#f3dc9a,#b48a3c,#f7e7b4,#8a6a2a);box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 0 3px #1b170d}
+.wc-medal::before{content:"";position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a2f15,#15120a);border:1px solid rgba(243,220,154,.5)}
+.wc-medal b{position:relative;font-size:18px;color:#f6e4ae;letter-spacing:.02em}
+.wc-medal b small{font-size:11px;opacity:.75;margin-right:1px}
+.wc-info{min-width:0;flex:1;display:grid;gap:3px}
+.wc-ribbon{justify-self:start;font-size:9px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#1a1408;background:linear-gradient(90deg,#d6b25e,#f3dc9a);padding:3px 8px;border-radius:99px}
+.wc-ribbon.test{background:#5b6064;color:#eef0f1}
+.wc-group{font-size:18px;font-weight:700;color:#f8f1dd;letter-spacing:.04em;overflow-wrap:anywhere}
+.wc-meta{font-size:13px;color:#b3a57f}
+.wc-chev{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid #5d4c26;color:#d6b25e;transition:transform .2s}
+.wc-award[open] .wc-chev{transform:rotate(180deg)}
+.wc-body{padding:4px 16px 18px;border-top:1px solid #2f2a1b}
+.wc-body-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.wc-fig{margin:0;display:grid;gap:10px;padding:10px;align-content:start;border:1px solid #352d1a;border-radius:12px;background:#0a0b08}
+.wc-fig figcaption{font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#d6b25e}
+.wc-frame{display:grid;place-items:center;min-height:140px;border-radius:8px;background:radial-gradient(circle,#1a1710,#090a07)}
+.wc-frame img{display:block;max-width:100%;max-height:360px;border-radius:8px;object-fit:contain}
+.wc-frame img.wc-placeholder{width:70px;opacity:.35}
+.wc-fig button{margin:0!important;padding:10px 8px!important;font-size:13px;border-radius:8px!important;background:transparent!important;border:1px solid #8a7440!important;color:#f3dfa6!important}
+.wc-note{margin:12px 0 0;font-size:11px;color:#7d7357}
+.wc-empty{text-align:center;padding:26px 16px;border:1px dashed #5d4c26;border-radius:14px;color:#c4b996}
+.wc-empty .wc-laurel{width:96px;opacity:.55}
+@media(max-width:560px){.lv-grid{grid-template-columns:1fr}.lv-totals{width:100%}.lv-total{flex:1;min-width:0}.wc-hero h2{font-size:27px}.wc-medal{width:54px;height:54px}.wc-group{font-size:16px}}
+`;
+  document.head.append(style);
+}
+
+/* ---------------- Digital logo vault ---------------- */
+
+// groups: [{callsign, collections: Map(name -> Set(numbers)), orders, logoPath}]
+// opts: {logoUrl(path) -> signed url, resolveLogoPath(path) -> storage path, action, status, saveBlob}
+export function renderLogoVault(container, groups, opts) {
+  injectStyles();
+  container.replaceChildren();
+  container.className = 'logo-vault';
+
+  const list = [...groups].sort((a, b) => a.callsign.localeCompare(b.callsign));
+  const allNumbers = list.reduce((n, g) => n + [...g.collections.values()].reduce((m, s) => m + s.size, 0), 0);
+  const allCollections = new Set(list.flatMap(g => [...g.collections.keys()])).size;
+
+  const head = h('div', 'lv-head');
+  const intro = h('div');
+  intro.append(h('div', 'lv-kicker', 'Digital logo vault'),
+    h('p', '', 'One official GAC logo per callsign, saved with every number you own. Previews load only when you tap them and stay saved on this device.'));
+  const totals = h('div', 'lv-totals');
+  for (const [value, label] of [[list.length, list.length === 1 ? 'Callsign' : 'Callsigns'], [allNumbers, 'Numbers'], [allCollections, allCollections === 1 ? 'Collection' : 'Collections']]) {
+    const t = h('div', 'lv-total'); t.append(h('b', '', String(value)), h('span', '', label)); totals.append(t);
+  }
+  head.append(intro, totals);
+  container.append(head);
+
+  if (!list.length) {
+    const empty = h('div', 'lv-empty');
+    const mark = h('img'); mark.src = MARK; mark.alt = '';
+    empty.append(mark, h('strong', '', 'Your vault is empty'), h('span', '', 'Your digital logo appears here after you purchase a number.'));
+    container.append(empty);
+    return;
+  }
+
+  const grid = h('div', 'lv-grid');
+  for (const group of list) grid.append(logoCard(group, opts));
+  container.append(grid);
+}
+
+function logoCard(group, opts) {
+  const card = h('article', 'lv-card');
+  const path = opts.resolveLogoPath(group.logoPath);
+  const top = h('div', 'lv-top');
+  const mark = h('img', 'lv-mark'); mark.src = MARK; mark.alt = ''; mark.decoding = 'async';
+  const id = h('div', 'lv-id');
+  id.append(h('span', 'lv-label', 'Callsign'), h('strong', 'lv-callsign', group.callsign));
+  const tags = h('div', 'lv-tags');
+  const orders = group.orders;
+  if (orders.some(o => o.is_test)) tags.append(h('span', 'lv-tag test', 'Test'));
+  else if (orders.some(o => o.assignment_kind === 'complimentary')) tags.append(h('span', 'lv-tag', 'Complimentary'));
+  else if (orders.some(o => o.assignment_kind === 'external_payment')) tags.append(h('span', 'lv-tag', 'Paid elsewhere'));
+  else tags.append(h('span', 'lv-tag', 'Verified owner'));
+  for (const state of new Set(orders.map(o => o.payment_status).filter(x => x && x !== 'paid'))) tags.append(h('span', 'lv-tag warn', state.replaceAll('_', ' ')));
+  id.append(tags);
+  top.append(mark, id);
+  card.append(top, h('div', 'lv-divider'));
+
+  const colls = h('div', 'lv-colls');
+  const entries = [...group.collections.entries()];
+  const SHOW = 3;
+  entries.forEach(([name, numbers], i) => {
+    const row = h('div', 'lv-coll');
+    if (i >= SHOW) row.hidden = true;
+    const nums = h('div', 'lv-nums');
+    for (const n of [...numbers].sort((a, b) => Number(a) - Number(b))) nums.append(h('span', 'lv-num', '#' + n));
+    row.append(h('span', 'lv-coll-name', name), nums);
+    colls.append(row);
+  });
+  if (entries.length > SHOW) {
+    const more = h('button', 'lv-more', 'Show ' + (entries.length - SHOW) + ' more collection' + (entries.length - SHOW === 1 ? '' : 's'));
+    more.type = 'button';
+    more.onclick = () => {
+      const hidden = [...colls.querySelectorAll('.lv-coll')].slice(SHOW);
+      const opening = hidden[0].hidden;
+      hidden.forEach(r => { r.hidden = !opening; });
+      more.textContent = opening ? 'Show fewer collections' : 'Show ' + (entries.length - SHOW) + ' more collection' + (entries.length - SHOW === 1 ? '' : 's');
+    };
+    colls.append(more);
+  }
+  card.append(colls);
+
+  const preview = h('div', 'lv-preview'); preview.hidden = true;
+  const actions = h('div', 'lv-actions');
+  const show = h('button', 'secondary lv-ghost', 'Preview logo'); show.type = 'button';
+  const dl = h('button', 'lv-primary', 'Download logo'); dl.type = 'button';
+  dl.setAttribute('aria-label', 'Download the GAC digital logo for ' + group.callsign);
+  const load = () => cachedImageBlob(path, () => opts.logoUrl(path));
+
+  show.onclick = () => {
+    if (!preview.hidden) { preview.hidden = true; show.textContent = 'Preview logo'; return; }
+    preview.hidden = false; show.textContent = 'Hide preview';
+    if (preview.dataset.loaded) return;
+    preview.replaceChildren(h('span', 'lv-loading', 'Loading…'));
+    opts.action(async () => {
+      try {
+        const url = await cachedImageUrl(path, () => opts.logoUrl(path));
+        const img = h('img'); img.alt = 'GAC digital logo for ' + group.callsign; img.src = url;
+        preview.replaceChildren(img); preview.dataset.loaded = '1';
+      } catch (e) {
+        preview.replaceChildren(h('span', 'lv-loading', 'Preview unavailable. Tap to retry.'));
+        preview.hidden = true; show.textContent = 'Preview logo';
+        throw e;
+      }
+    });
+  };
+  dl.onclick = () => opts.action(async () => {
+    const blob = await load();
+    const ext = blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg';
+    opts.saveBlob(blob, 'GAC-digital-logo-' + group.callsign.replace(/[^A-Z0-9_-]/gi, '-') + '.' + ext);
+    opts.status('Your saved digital logo downloaded.');
+  });
+  actions.append(show, dl);
+  card.append(preview, actions, h('p', 'lv-note', 'Saved on this device after the first view — no repeat downloads.'));
+  return card;
+}
+
+/* ---------------- Winner's Circle ---------------- */
+
+const LAUREL = `<svg class="wc-laurel" viewBox="0 0 140 70" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+<path d="M70 62c-14 0-30-8-38-24M70 62c14 0 30-8 38-24"/>
+${[0, 1, 2, 3, 4].map(i => {
+    const t = i / 4, x = 34 + t * 30, y = 40 + Math.sin(t * Math.PI * .9) * 18 - t * 4;
+    return `<ellipse cx="${(x - 2).toFixed(1)}" cy="${(y - 9).toFixed(1)}" rx="4" ry="9" transform="rotate(${(-40 + t * 30).toFixed(0)} ${(x - 2).toFixed(1)} ${(y - 9).toFixed(1)})" fill="currentColor" fill-opacity=".25"/>` +
+      `<ellipse cx="${(140 - x + 2).toFixed(1)}" cy="${(y - 9).toFixed(1)}" rx="4" ry="9" transform="rotate(${(40 - t * 30).toFixed(0)} ${(140 - x + 2).toFixed(1)} ${(y - 9).toFixed(1)})" fill="currentColor" fill-opacity=".25"/>`;
+  }).join('')}
+<path d="M62 14l8-9 8 9-8 7z" fill="currentColor" fill-opacity=".9" stroke="none"/>
+</svg>`;
+
+export function winnersCircleShell() {
+  injectStyles();
+  return '<div class="card wc-card"><div id="awardCards" class="wc-root"></div></div>';
+}
+
+// opts: {showImage(award, wallpaper, img) -> Promise, download(award, wallpaper), action}
+export function renderWinnersCircle(container, rows, opts) {
+  injectStyles();
+  container.replaceChildren();
+
+  const groups = new Set(rows.map(r => r.group_callsign));
+  const latest = rows[0];
+  const hero = h('section', 'wc-hero');
+  hero.innerHTML = LAUREL;
+  hero.append(h('div', 'wc-kicker', 'GAC Recognition'), h('h2', '', 'Winner’s Circle'),
+    h('p', '', rows.length
+      ? 'Every recognition you earn is enshrined here. Your callsign artwork and phone wallpaper stay saved even after a group closes.'
+      : 'When the wheel lands on your callsign, your recognition, artwork and wallpaper will be enshrined here.'));
+  const stats = h('div', 'wc-stats');
+  for (const [v, l] of [[rows.length, rows.length === 1 ? 'Win' : 'Wins'], [groups.size, groups.size === 1 ? 'Group' : 'Groups'],
+    [latest ? new Date(latest.selected_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : '—', 'Latest']]) {
+    const s = h('div', 'wc-stat'); s.append(h('b', '', String(v)), h('span', '', l)); stats.append(s);
+  }
+  hero.append(stats);
+  container.append(hero);
+
+  if (!rows.length) {
+    const empty = h('div', 'wc-empty'); empty.innerHTML = LAUREL;
+    empty.append(h('p', '', 'Your first recognition will appear here.'));
+    container.append(empty);
+    return;
+  }
+
+  const list = h('div', 'wc-list');
+  rows.forEach((award, i) => list.append(awardCard(award, i === 0, opts)));
+  container.append(list);
+}
+
+function awardCard(award, isLatest, opts) {
+  const card = h('details', 'wc-award' + (isLatest ? ' wc-latest' : ''));
+  const summary = h('summary');
+  const medal = h('div', 'wc-medal');
+  const num = h('b'); num.append(h('small', '', '#'), document.createTextNode(String(award.edition_number)));
+  medal.append(num);
+  const info = h('div', 'wc-info');
+  if (award.is_test) info.append(h('span', 'wc-ribbon test', 'Test'));
+  else if (isLatest) info.append(h('span', 'wc-ribbon', 'Latest win'));
+  info.append(h('span', 'wc-group', award.group_callsign),
+    h('span', 'wc-meta', (award.member_callsign || 'Your callsign') + ' · Spin ' + (award.spin_number || 1) + ' · ' + new Date(award.selected_at).toLocaleDateString()));
+  const chev = h('span', 'wc-chev'); chev.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  summary.append(medal, info, chev);
+
+  const body = h('div', 'wc-body');
+  const grid = h('div', 'wc-body-grid');
+  const imgs = [];
+  for (const [caption, wallpaper, btnText, alt] of [
+    ['Callsign artwork', false, 'Download artwork', award.group_callsign + ' callsign artwork'],
+    ['Phone wallpaper', true, 'Download wallpaper', 'GAC recognition phone wallpaper'],
+  ]) {
+    const fig = h('figure', 'wc-fig');
+    const frame = h('div', 'wc-frame');
+    const img = h('img', 'wc-placeholder'); img.src = MARK; img.alt = alt; img.decoding = 'async';
+    frame.append(img);
+    const btn = h('button', 'secondary', btnText); btn.type = 'button';
+    btn.onclick = () => opts.action(() => opts.download(award, wallpaper));
+    fig.append(h('figcaption', '', caption), frame, btn);
+    grid.append(fig);
+    imgs.push([img, wallpaper, frame]);
+  }
+  body.append(grid, h('p', 'wc-note', 'Images load when you open a win and stay saved on this device.'));
+  card.append(summary, body);
+
+  card.addEventListener('toggle', () => {
+    if (!card.open || card.dataset.imagesLoaded === 'true') return;
+    card.dataset.imagesLoaded = 'true';
+    for (const [img, wallpaper, frame] of imgs) {
+      img.addEventListener('load', () => { if (!img.src.endsWith(MARK)) img.classList.remove('wc-placeholder'); });
+      opts.showImage(award, wallpaper, img).catch(() => {
+        if (img.isConnected) frame.append(h('p', 'wc-note', 'Preview could not load. Use the download button to retry.'));
+      });
+    }
+  });
+  return card;
+}
