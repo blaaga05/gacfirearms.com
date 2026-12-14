@@ -12,6 +12,16 @@ const CACHE_NAME = 'gac-member-images-v1';
 const CACHE_PREFIX = '/__gac-member-image/';
 const objectUrls = new Map();
 const MARK = '/assets/gac-mark-transparent.svg';
+// Rank emblems (static SVGs, no Supabase traffic). GAC Legend's emblem animates on its own.
+const RANK_META = {
+  first_mission: {label: 'First Mission', metal: 'Olive steel'},
+  regular: {label: 'Regular', metal: 'Bronze'},
+  dedicated: {label: 'Dedicated', metal: 'Silver'},
+  veteran: {label: 'Veteran', metal: 'Gold'},
+  gac_legend: {label: 'GAC Legend', metal: 'Platinum'}
+};
+const rankKeyFor = label => Object.keys(RANK_META).find(k => RANK_META[k].label === label) || null;
+const emblemSrc = key => '/assets/ranks/' + key + '.svg?v=20261214';
 // Same test the database uses: minis never count toward collection totals, ranks or missed streaks.
 const isMini = name => /(^|[^a-z0-9])mini([^a-z0-9]|$)/i.test(String(name || ''));
 
@@ -86,14 +96,26 @@ function injectStyles() {
 .lv-total b{display:block;font-size:22px;color:#eef2ec;font-variant-numeric:tabular-nums}
 .lv-total span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#7f9486}
 .lv-total{display:flex;flex-direction:column;justify-content:center;gap:2px}
-.lv-total.lv-rank b{font-size:15px;line-height:1.2;letter-spacing:.01em;overflow-wrap:normal;word-break:normal;hyphens:none}
-.lv-total.lv-rank.none b{color:#7f9486}
-.lv-progress{flex-basis:100%;display:grid;gap:6px;margin-top:2px}
-.lv-progress[hidden]{display:none}
-.lv-bar{height:3px;border-radius:99px;background:#1b251f;overflow:hidden}
-.lv-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4e6b57,#9fc3a9);transition:width .4s}
-.lv-progress p{margin:0!important;font-size:12px!important;letter-spacing:.02em;color:#7f9486!important;max-width:none!important}
-.lv-progress p.lv-keep{color:#b9a774!important}
+.lv-rankhero{display:flex;flex-wrap:wrap;align-items:center;gap:22px;margin:4px 0 18px;padding:22px;border:1px solid #2c3a31;border-radius:16px;background:radial-gradient(120% 140% at 12% 15%,#1c261f 0%,#0f1511 60%,#0a0e0b 100%)}
+.lv-rankhero[hidden]{display:none}
+.lv-rankhero--regular{border-color:#6a4a2e;background:radial-gradient(120% 140% at 12% 15%,#2a1d12 0%,#110f0b 60%,#0a0e0b 100%)}
+.lv-rankhero--dedicated{border-color:#59616a;background:radial-gradient(120% 140% at 12% 15%,#1e252a 0%,#0f1315 60%,#0a0e0b 100%)}
+.lv-rankhero--veteran{border-color:#6b5a2a;background:radial-gradient(120% 140% at 12% 15%,#2a2412 0%,#12110b 60%,#0a0e0b 100%)}
+.lv-rankhero--gac_legend{border-color:#c9d6e3;background:radial-gradient(120% 140% at 12% 15%,#22303d 0%,#111820 55%,#0a0e0b 100%);box-shadow:0 0 28px #cfe4ff22}
+.lv-rankhero--none .lv-rank-emblem{opacity:.35}
+.lv-rank-emblem{width:132px;height:132px;flex:none;object-fit:contain}
+.lv-rank-text{flex:1 1 260px;min-width:0;display:grid;gap:8px}
+.lv-rank-kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#9fb0a4}
+.lv-rank-name{margin:0!important;font-size:34px!important;line-height:1!important;letter-spacing:.04em;text-transform:uppercase;color:#eef2ec}
+.lv-rankhero--regular .lv-rank-name{color:#f3c9a0}.lv-rankhero--dedicated .lv-rank-name{color:#eef1f3}.lv-rankhero--veteran .lv-rank-name{color:#f6dc8c}.lv-rankhero--gac_legend .lv-rank-name{color:#fff}
+.lv-rank-text p{margin:0!important;font-size:14px!important;color:#c9d6cc!important;max-width:none!important}
+.lv-rank-text p.lv-keep{padding:8px 12px;border:1px solid #6b5a2a;border-radius:9px;background:#1a160b;color:#f1d98f!important}
+.lv-rank-next{display:grid;justify-items:center;gap:4px;opacity:.55}
+.lv-rank-next img{width:64px;height:64px}
+.lv-rank-next span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#9fb0a4}
+.lv-mark.lv-mark--rank{padding:0;border:0;background:none}
+.lv-bar{height:8px;border-radius:99px;background:#1b251f;overflow:hidden}
+.lv-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4e6b57,#c9e4bd);transition:width .4s}
 .lv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .lv-card{position:relative;overflow:hidden;border:1px solid #33433a;border-radius:14px;padding:20px;
  background:linear-gradient(155deg,#18211b 0%,#0e1410 55%,#0b0f0c 100%);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 12px 28px rgba(0,0,0,.35)}
@@ -168,7 +190,7 @@ function injectStyles() {
 .wc-note{margin:12px 0 0;font-size:11px;color:#7d7357}
 .wc-empty{text-align:center;padding:26px 16px;border:1px dashed #5d4c26;border-radius:14px;color:#c4b996}
 .wc-empty .wc-laurel{width:130px;opacity:.6}
-@media(max-width:560px){.lv-grid{grid-template-columns:1fr}.lv-totals{width:100%}.lv-total{flex:1;min-width:0;padding:10px 6px}.lv-total span{letter-spacing:.12em}.wc-hero h2{font-size:27px}.wc-medal{width:54px;height:54px}.wc-group{font-size:16px}}
+@media(max-width:560px){.lv-rankhero{padding:16px;gap:14px}.lv-rank-emblem{width:96px;height:96px}.lv-rank-name{font-size:28px!important}.lv-rank-next{display:none}.lv-grid{grid-template-columns:1fr}.lv-totals{width:100%}.lv-total{flex:1;min-width:0;padding:10px 6px}.lv-total span{letter-spacing:.12em}.wc-hero h2{font-size:27px}.wc-medal{width:54px;height:54px}.wc-group{font-size:16px}}
 `;
   document.head.append(style);
 }
@@ -191,21 +213,17 @@ export function renderLogoVault(container, groups, opts) {
   intro.append(h('div', 'lv-kicker', 'Digital logo vault'),
     h('p', '', 'One official GAC logo per callsign, saved with every number you own. Previews load only when you tap them and stay saved on this device.'));
   const totals = h('div', 'lv-totals');
-  // Each account has one callsign, so the first tile shows the member's rank instead.
-  const rankTile = h('div', 'lv-total lv-rank none');
-  const rankValue = h('b', '', '—');
-  rankTile.append(rankValue, h('span', '', 'Rank'));
-  totals.append(rankTile);
   for (const [value, label] of [[allNumbers, 'Numbers'], [allCollections, allCollections === 1 ? 'Collection' : 'Collections']]) {
     const t = h('div', 'lv-total'); t.append(h('b', '', String(value)), h('span', '', label)); totals.append(t);
   }
-  const progress = h('div', 'lv-progress'); progress.hidden = true;
-  head.append(intro, totals, progress);
-  container.append(head);
+  head.append(intro, totals);
+  const hero = h('section', 'lv-rankhero'); hero.hidden = true;
+  container.append(hero, head);
+  const cardMarks = [];
   if (opts.loadRank) {
     Promise.resolve().then(opts.loadRank).then(rank => {
-      if (rank && container.contains(rankTile)) renderRank(rank, rankTile, rankValue, progress);
-    }).catch(() => { /* rank stays as a dash */ });
+      if (rank && container.contains(hero)) renderRank(rank, hero, cardMarks);
+    }).catch(() => { /* rank header stays hidden */ });
   }
 
   if (!list.length) {
@@ -217,45 +235,66 @@ export function renderLogoVault(container, groups, opts) {
   }
 
   const grid = h('div', 'lv-grid');
-  for (const group of list) grid.append(logoCard(group, opts));
+  for (const group of list) grid.append(logoCard(group, opts, cardMarks));
   container.append(grid);
 }
 
 // Finished-collection count where each rank starts (before any missed-collection drop).
 const RANK_FLOORS = {Regular: 5, Dedicated: 10, Veteran: 20, 'GAC Legend': 35};
 
-function renderRank(rank, tile, value, progress) {
-  if (rank.badge_label) { value.textContent = rank.badge_label; tile.classList.remove('none'); }
-  const lines = [];
+function renderRank(rank, hero, cardMarks) {
+  const key = RANK_META[rank.badge_key] ? rank.badge_key : rankKeyFor(rank.badge_label);
   const played = Number(rank.groups_played) || 0;
   const open = Number(rank.groups_open) || 0;
+  hero.className = 'lv-rankhero' + (key ? ' lv-rankhero--' + key : ' lv-rankhero--none');
+  hero.replaceChildren();
+
+  const emblem = h('img', 'lv-rank-emblem');
+  emblem.src = emblemSrc(key || 'first_mission'); emblem.alt = key ? RANK_META[key].label + ' rank emblem' : ''; emblem.decoding = 'async';
+  const text = h('div', 'lv-rank-text');
+  text.append(h('span', 'lv-rank-kicker', key ? 'Your rank · ' + RANK_META[key].metal : 'Rank'),
+    h('h3', 'lv-rank-name', key ? RANK_META[key].label : 'No rank yet'));
+
   let pct = null;
-  if (!rank.next_label) {
-    lines.push(h('p', '', 'Highest rank reached'));
+  if (!key) {
+    text.append(h('p', '', 'Join a collection to earn First Mission.'));
+  } else if (!rank.next_label) {
+    text.append(h('p', '', 'Highest rank reached. Keep joining collections to hold it.'));
   } else {
     const remaining = Number(rank.next_needed) - open;
-    if (remaining <= 0) lines.push(h('p', '', rank.next_label + ' unlocks when your current collection closes'));
-    else lines.push(h('p', '', remaining + ' more collection' + (remaining === 1 ? '' : 's') + ' to ' + rank.next_label));
     const target = played + Number(rank.next_needed);
     const floors = Object.values(RANK_FLOORS).filter(f => f < target);
     const start = Math.min(played, floors.length ? Math.max(...floors) : 0);
     pct = target > start ? Math.max(4, Math.min(100, ((played + open - start) / (target - start)) * 100)) : 100;
+    const bar = h('div', 'lv-bar'); const fill = h('i'); fill.style.width = pct.toFixed(1) + '%'; bar.append(fill);
+    text.append(bar, h('p', '', remaining <= 0 ? rank.next_label + ' unlocks when your current collection closes'
+      : remaining + ' more collection' + (remaining === 1 ? '' : 's') + ' to ' + rank.next_label));
   }
   const missesLeft = rank.misses_left == null ? null : Number(rank.misses_left);
-  if (rank.badge_label && rank.badge_key !== 'first_mission' && open === 0 && missesLeft !== null && missesLeft <= 2) {
-    lines.push(h('p', 'lv-keep', 'Join ' + (missesLeft === 1 ? 'the next collection' : 'one of the next ' + missesLeft + ' collections') + ' to keep ' + rank.badge_label));
+  if (key && key !== 'first_mission' && open === 0 && missesLeft !== null && missesLeft <= 2) {
+    text.append(h('p', 'lv-keep', 'Join ' + (missesLeft === 1 ? 'the next collection' : 'one of the next ' + missesLeft + ' collections') + ' to keep ' + RANK_META[key].label + '.'));
   }
-  progress.replaceChildren();
-  if (pct !== null) { const bar = h('div', 'lv-bar'); const fill = h('i'); fill.style.width = pct.toFixed(1) + '%'; bar.append(fill); progress.append(bar); }
-  progress.append(...lines);
-  progress.hidden = !lines.length;
+  hero.append(emblem, text);
+
+  const nextKey = key ? rankKeyFor(rank.next_label) : null;
+  if (nextKey) {
+    const next = h('div', 'lv-rank-next');
+    const img = h('img'); img.src = emblemSrc(nextKey); img.alt = ''; img.decoding = 'async';
+    next.append(img, h('span', '', 'Next: ' + RANK_META[nextKey].label));
+    hero.append(next);
+  }
+  hero.hidden = false;
+
+  if (key) for (const mark of cardMarks) {
+    mark.src = emblemSrc(key); mark.classList.add('lv-mark--rank'); mark.title = RANK_META[key].label + ' rank';
+  }
 }
 
-function logoCard(group, opts) {
+function logoCard(group, opts, cardMarks = []) {
   const card = h('article', 'lv-card');
   const path = opts.resolveLogoPath(group.logoPath);
   const top = h('div', 'lv-top');
-  const mark = h('img', 'lv-mark'); mark.src = MARK; mark.alt = ''; mark.decoding = 'async';
+  const mark = h('img', 'lv-mark'); mark.src = MARK; mark.alt = ''; mark.decoding = 'async'; cardMarks.push(mark);
   const id = h('div', 'lv-id');
   id.append(h('span', 'lv-label', 'Callsign'), h('strong', 'lv-callsign', group.callsign));
   const tags = h('div', 'lv-tags');
