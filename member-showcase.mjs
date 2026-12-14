@@ -211,7 +211,7 @@ export function renderLogoVault(container, groups, opts) {
   const head = h('div', 'lv-head');
   const intro = h('div');
   intro.append(h('div', 'lv-kicker', 'Digital logo vault'),
-    h('p', '', 'One official GAC logo per callsign, saved with every number you own. Previews load only when you tap them and stay saved on this device.'));
+    h('p', '', 'Previews load only when you tap them and stay saved on this device.'));
   const totals = h('div', 'lv-totals');
   for (const [value, label] of [[allNumbers, 'Numbers'], [allCollections, allCollections === 1 ? 'Collection' : 'Collections']]) {
     const t = h('div', 'lv-total'); t.append(h('b', '', String(value)), h('span', '', label)); totals.append(t);
