@@ -301,7 +301,6 @@ function laurelSvg() {
     leaves += `<ellipse cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" rx="7" ry="2.8" transform="rotate(${(side === 1 ? ta : 180 - ta).toFixed(0)} ${fx.toFixed(1)} ${fy.toFixed(1)})" fill="currentColor"/>`;
   }
   return `<svg class="wc-laurel-svg" viewBox="0 0 200 128" aria-hidden="true">${stems}${leaves}
-<path d="M86 21 L89.5 7 L95.5 14.5 L100 3 L104.5 14.5 L110.5 7 L114 21 Z" fill="currentColor"/><rect x="86" y="22" width="28" height="3.6" rx="1.5" fill="currentColor"/>
 <path d="M90 121 q10 -7 20 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
 }
 const LAUREL = `<div class="wc-laurel">${laurelSvg()}<img class="wc-crest-mark" src="/assets/gac-mark-transparent.svg" alt="GAC"></div>`;
