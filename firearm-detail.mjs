@@ -104,6 +104,9 @@ async function init() {
   };
   info.append(btn, status);
   if (Array.isArray(f.restricted_states) && f.restricted_states.length) info.append(make("p", "Can't ship to: " + f.restricted_states.join(", "), "fd-restricted"));
+  const supp = make("a", "Pair it with a suppressor →", "fd-suppressor"); supp.href = "index.html#suppressors";
+  supp.style.cssText = "display:inline-block;margin-top:14px;color:#c9dcc2;text-decoration:underline;font-size:14px";
+  info.append(supp);
   top.append(gallery(f, name), info);
 
   const sections = [];
