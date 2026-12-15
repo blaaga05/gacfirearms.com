@@ -16,16 +16,15 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
   let owner = false, members = [], picked = new Set(), groupPrice = 0, amountTouched = false;
 
   // ---------- Owner panel ----------
-  const panel = addAdmin("paymentRequests", "Charge a member", '<div class="card"><h2>Charge a member</h2><p>Send a member a request for a custom amount. They pay from <strong>My orders</strong> on Authorize.net\'s secure page, and it shows paid here automatically.</p><form id="prForm" class="pr-form"><label for="prMember">Member</label><select id="prMember" required></select><label for="prMode">Numbers</label><select id="prMode"><option value="none">No numbers · just a payment</option><option value="owner">Include numbers · I pick them</option><option value="member">Include numbers · member picks</option></select><div id="prNumbers" class="pr-numbers" hidden><label for="prGroup">Callsign group</label><select id="prGroup"></select><div id="prPickWrap"><p class="small" id="prPickHelp">Tap the open numbers to include. They\'re reserved for this member until they pay or you cancel.</p><div id="prGrid" class="pr-grid"></div></div><div id="prCountWrap" hidden><label for="prCount">How many numbers the member picks</label><input id="prCount" type="number" min="1" max="50" step="1" value="1"><p class="small">The member chooses from the open numbers when they pay. Their picks are held while they pay.</p></div></div><label for="prAmount">Amount ($)</label><input id="prAmount" type="number" min="1" max="25000" step="0.01" inputmode="decimal" required><p id="prAmountHint" class="small" hidden></p><label for="prDescription">What it\'s for (the member sees this)</label><input id="prDescription" maxlength="200" required placeholder="e.g. Custom logo work"><label class="check"><input id="prPush" type="checkbox" checked><span>Send the member a push notification</span></label><button>Send payment request</button></form><p id="prStatus" class="small" role="status" aria-live="polite"></p></div><div class="card"><div class="co-top"><h2>Payment requests</h2><button id="prRefresh" type="button" class="co-refresh">↻ Refresh</button></div><div id="prOpen"></div><details class="pr-history"><summary id="prHistorySummary">Paid &amp; cancelled</summary><div id="prDone"></div></details></div>');
+  const panel = addAdmin("paymentRequests", "Charge a member", '<div class="card"><h2>Charge a member</h2><p>Send a member a request for a custom amount. They pay from <strong>My orders</strong> on Authorize.net\'s secure page, and it shows paid here automatically.</p><form id="prForm" class="pr-form"><label for="prSearch">Find a member</label><input id="prSearch" type="search" placeholder="Type a callsign or name" autocomplete="off"><label for="prMember">Member</label><select id="prMember" required></select><label for="prMode">Numbers</label><select id="prMode"><option value="none">No numbers · just a payment</option><option value="owner">Include numbers · I pick them</option><option value="member">Include numbers · member picks</option></select><div id="prNumbers" class="pr-numbers" hidden><label for="prGroup">Callsign group</label><select id="prGroup"></select><div id="prPickWrap"><p class="small" id="prPickHelp">Tap the open numbers to include. They\'re reserved for this member until they pay or you cancel.</p><div id="prGrid" class="pr-grid"></div></div><div id="prCountWrap" hidden><label for="prCount">How many numbers the member picks</label><input id="prCount" type="number" min="1" max="50" step="1" value="1"><p class="small">The member chooses from the open numbers when they pay. Their picks are held while they pay.</p></div></div><label for="prAmount">Amount ($)</label><input id="prAmount" type="number" min="1" max="25000" step="0.01" inputmode="decimal" required><p id="prAmountHint" class="small" hidden></p><label for="prDescription">What it\'s for (the member sees this)</label><input id="prDescription" maxlength="200" required placeholder="e.g. Custom logo work"><label class="check"><input id="prPush" type="checkbox" checked><span>Send the member a push notification</span></label><button>Send payment request</button></form><p id="prStatus" class="small" role="status" aria-live="polite"></p></div><div class="card"><div class="co-top"><h2>Payment requests</h2><button id="prRefresh" type="button" class="co-refresh">↻ Refresh</button></div><div id="prOpen"></div><details class="pr-history"><summary id="prHistorySummary">Paid &amp; cancelled</summary><div id="prDone"></div></details></div>');
   const $ = (id) => panel.querySelector("#" + id);
 
   function renderMembers() {
-    const sel = $("prMember"), keep = sel.value; sel.replaceChildren();
-    const ph = el("option", "Choose a member"); ph.value = ""; sel.append(ph);
-    for (const m of members.filter((m) => m.status === "active").sort((a, b) => String(a.callsign).localeCompare(String(b.callsign)))) {
-      const o = el("option", m.callsign + (m.full_name ? " · " + m.full_name : "")); o.value = m.user_id; sel.append(o);
-    }
-    sel.value = members.some((m) => m.user_id === keep) ? keep : "";
+    const sel = $("prMember"), keep = sel.value, q = $("prSearch").value.trim().toLowerCase(); sel.replaceChildren();
+    const matches = members.filter((m) => m.status === "active" && (!q || (m.callsign + " " + (m.full_name || "") + " " + (m.contact_email || "")).toLowerCase().includes(q))).sort((a, b) => String(a.callsign).localeCompare(String(b.callsign)));
+    const ph = el("option", q ? (matches.length ? matches.length + " match" + (matches.length === 1 ? "" : "es") + " · choose one" : "No members match") : "Choose a member"); ph.value = ""; sel.append(ph);
+    for (const m of matches) { const o = el("option", m.callsign + (m.full_name ? " · " + m.full_name : "")); o.value = m.user_id; sel.append(o); }
+    sel.value = matches.some((m) => m.user_id === keep) ? keep : matches.length === 1 ? matches[0].user_id : "";
   }
   const usableGroups = () => getCollections().filter((c) => !c.is_test && !c.archived_at && ["draft", "open", "closed"].includes(c.state) && (!c.recognition_at || new Date(c.recognition_at) > new Date()));
   function renderGroups() {
@@ -58,6 +57,7 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
       grid.append(b);
     }
   }
+  $("prSearch").oninput = renderMembers;
   $("prMode").onchange = () => action(async () => { const mode = $("prMode").value; $("prNumbers").hidden = mode === "none"; $("prPickWrap").hidden = mode !== "owner"; $("prCountWrap").hidden = mode !== "member"; amountTouched = false; renderGroups(); await loadGrid(); });
   $("prGroup").onchange = () => action(loadGrid);
   $("prCount").oninput = syncAmount;
@@ -112,7 +112,7 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
       const { data, error } = await client.functions.invoke("gac-send-push", { body: { mode: "member", memberId, title: "Payment request from GAC", message: money(amount) + " · " + description.slice(0, 180), url: "https://gacfirearms.com/account.html" } });
       note += error ? " The push notification could not be sent." : data?.skipped ? " (Member has push alerts off.)" : " Push notification sent.";
     }
-    $("prForm").reset(); $("prPush").checked = true; $("prDescription").dataset.auto = "0"; amountTouched = false; picked.clear();
+    $("prForm").reset(); renderMembers(); $("prPush").checked = true; $("prDescription").dataset.auto = "0"; amountTouched = false; picked.clear();
     $("prNumbers").hidden = true; $("prAmountHint").hidden = true; $("prGrid").replaceChildren();
     $("prStatus").textContent = note; status(note);
     await loadOwner();
