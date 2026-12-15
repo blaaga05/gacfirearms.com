@@ -42,6 +42,13 @@ export async function processNotification(env,data,fetcher=fetch){
   await db('gac_finish_authorizenet_notification',{p_notification:data.notificationId,p_outcome:firearmOutcome});
   return firearmOutcome;
  }
+ // Owner payment requests (invoice GAP...) mark only their own request paid.
+ if(/^GAP/.test(String(t.order?.invoiceNumber||''))){
+  const {observePaymentRequest}=await import('../gac-payment-request/handler.mjs');
+  const seen=await observePaymentRequest(env,t,fetcher);
+  await db('gac_finish_authorizenet_notification',{p_notification:data.notificationId,p_outcome:seen.outcome});
+  return seen.outcome;
+ }
  const {observeTransaction}=await import('../gac-payment-recovery/handler.mjs');
  const result=await observeTransaction(env,t,fetcher);
  const outcome=result.outcome==='credited'?'credited':['review','replacement'].includes(result.outcome)?'review':'ignored';
