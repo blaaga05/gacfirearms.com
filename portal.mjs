@@ -1,4 +1,5 @@
 import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-reference';
+import {mountOwnerHeader} from './owner-header.mjs?v=20261214-owner-header';
 import {mountAdminNavigation} from './admin-navigation.mjs?v=20261213-controls-first';
 import {mountMerchAdmin} from './merch-admin.mjs?v=20261212-overhaul';
 import {mountFirearmAdmin} from './firearm-admin.mjs?v=20261214-blocked1';
@@ -296,13 +297,7 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  paymentUI=mountHostedCheckout({client,mount:adminPanels.payments.querySelector('#paymentWorkspace'),controlsMount:adminPanels.checkoutControls.querySelector('#checkoutControlsMount'),action,status,refresh,onCheckoutChanged:updateCheckout,openMember:id=>action(async()=>{const m=memberList.find(m=>m.user_id===id);if(!m)throw Error('Refresh the member list and try again.');openMember(m);}),messageMember:id=>action(async()=>{show('messages');await messageUI.openMember(id);})});
  mountPaymentTabs({workspace:adminPanels.payments.querySelector('#paymentWorkspace'),card:adminPanels.payments.querySelector('.payments-card')});
  presence=mountMemberPresence({client,mount:member});{const rows=$('memberTabRows'),bar=member.querySelector('.owner-online-bar'),slot=$('onlineSlot');if(slot&&bar)slot.append(bar);if(rows)member.prepend(rows)}
- {const om=$('ownerMenu'),pn=$('ownerNavItems');if(om&&pn){const t=el('button','');t.type='button';t.className='owner-toggle';t.setAttribute('aria-controls','ownerNavItems');om.prepend(t);const KEY='gac-owner-menu-open',wide=()=>matchMedia('(min-width:761px)').matches;let open=false;
-  const current=()=>{const a=pn.querySelector('.admin-menu-link.active');return a?(a.dataset.panelLabel||a.textContent.trim()):''};
-  const paint=()=>{om.classList.toggle('collapsed',!open);t.setAttribute('aria-expanded',String(open));const c=current();t.textContent='Owner menu'+(c?' · '+c:'')+(open?'  ▴':'  ▾')};
-  const set=v=>{open=v;paint()};
-  t.onclick=()=>set(!open);
-  pn.addEventListener('click',e=>{if(e.target.closest('.admin-menu-link')){open=false;paint()}});
-  new MutationObserver(paint).observe(pn,{attributes:true,subtree:true,attributeFilter:['class']});paint()}}
+ mountOwnerHeader({header:document.querySelector('header.member-masthead'),primaryNav,ownerMenu,ownerNav:ownerMenuItems});
  sharedNotice=mountSharedRecognition();
  const holdLabel=el('label','Unpaid number hold duration (minutes)');holdLabel.htmlFor='holdMinutes';const holdInput=document.createElement('input');holdInput.id='holdMinutes';holdInput.type='number';holdInput.min='1';holdInput.max='60';holdInput.step='1';holdInput.required=true;holdInput.value='20';const holdHelp=el('p','Choose 1–60 minutes. This applies to new holds; existing holds keep their expiry. Holds always end by recognition time.');holdHelp.className='small';$('wheelForm').querySelector('label[for="wheelSchedule"]').before(holdLabel,holdInput,holdHelp);
  holds=mountNumberReservations({getOwnerScope:()=>document.getElementById('manualGroup')?.value||null,client,getCollection:()=>active,getProfile:()=>profile,isOwner:()=>owner,clock:()=>Date.now()+serverOffset,action,status,addAdmin,openMember:id=>{const m=memberList.find(m=>m.user_id===id);if(m)openMember(m)},getFreeSpotLimit:collectionId=>{const c=collections.find(g=>g.id===collectionId);return c?.price_cents===0?c.free_spots_per_member:null},getFreeSpotClaimedCount:collectionId=>{const assigned=new Set();for(const order of memberOddsOrders){if(order.collection_id!==collectionId)continue;for(const number of order.gac_numbers||[])assigned.add(Number(number.edition_number));}for(const number of memberOddsLocalAssignments.get(collectionId)||[])assigned.add(Number(number));return assigned.size},onSelection:numbers=>{selected=new Set(numbers)},onChanged:renderCollections});
