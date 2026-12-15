@@ -18,8 +18,16 @@ const CSS = `
 .gp-check path{fill:none;stroke:#d4b466;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .gp-option[aria-selected=true] .gp-check{visibility:visible}
 .gp-tag{font-size:11px;font-weight:700;letter-spacing:.06em;color:#d6ab62;border:1px solid #6b5a33;border-radius:4px;padding:1px 5px;margin-right:8px;vertical-align:2px}
-.callsign-picker.has-options .gp-button{border-color:#a9bc9b;animation:callsign-glow 1.8s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){.callsign-picker.has-options .gp-button{animation:none;box-shadow:0 0 0 2px #a9bc9b66}.gp-chev{transition:none}}`;
+.gp-end{flex:none;display:flex;align-items:center;gap:10px}
+.gp-count{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;background:#2a2414;border:1px solid #8a7140;color:#f3d98f;font-size:13px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.gp-count[hidden]{display:none}
+.gp-dot{width:8px;height:8px;border-radius:50%;background:#d4b466}
+.callsign-picker .callsign-picker-hint{display:none!important}
+.callsign-picker.has-options .gp-button{border-color:#d4b466;animation:gp-glow 1.8s ease-in-out infinite}
+.callsign-picker.has-options .gp-dot{animation:gp-pulse 1.2s ease-in-out infinite}
+@keyframes gp-glow{0%,100%{box-shadow:0 0 0 0 #d4b46600}50%{box-shadow:0 0 0 4px #d4b46655}}
+@keyframes gp-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.6);opacity:.45}}
+@media(prefers-reduced-motion:reduce){.callsign-picker.has-options .gp-button{animation:none;box-shadow:0 0 0 2px #d4b46666}.callsign-picker.has-options .gp-dot{animation:none}.gp-chev{transition:none}}`;
 
 const svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 
@@ -32,7 +40,12 @@ export function mountGroupPicker(select) {
   const button = document.createElement("button"); button.type = "button"; button.className = "gp-button"; button.id = "collectionPickButton";
   button.setAttribute("aria-haspopup", "listbox"); button.setAttribute("aria-expanded", "false");
   const title = document.createElement("span"); title.className = "gp-title";
-  button.append(title); button.insertAdjacentHTML("beforeend", svg("gp-chev", "M6 9l6 6 6-6"));
+  const end = document.createElement("span"); end.className = "gp-end";
+  const count = document.createElement("span"); count.className = "gp-count"; count.hidden = true;
+  const dot = document.createElement("span"); dot.className = "gp-dot"; const countText = document.createElement("span");
+  count.append(dot, countText);
+  end.append(count); end.insertAdjacentHTML("beforeend", svg("gp-chev", "M6 9l6 6 6-6"));
+  button.append(title, end);
   const list = document.createElement("ul"); list.className = "gp-list"; list.id = "collectionPickList"; list.setAttribute("role", "listbox"); list.hidden = true;
   button.setAttribute("aria-controls", list.id);
   wrap.append(button, list);
@@ -46,6 +59,8 @@ export function mountGroupPicker(select) {
   function render() {
     const opts = [...select.options], current = select.selectedOptions[0];
     tagged(current, title); button.disabled = !opts.length;
+    count.hidden = opts.length < 2; countText.textContent = opts.length + " groups";
+    button.setAttribute("aria-label", "Callsign group: " + titleOf(current) + (opts.length > 1 ? ". " + opts.length + " groups available, tap to switch" : ""));
     if (!opts.length) title.textContent = "No groups yet";
     list.replaceChildren();
     for (const o of opts) {
