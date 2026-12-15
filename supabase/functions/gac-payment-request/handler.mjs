@@ -43,6 +43,9 @@ export function createPaymentRequestHandler({ env, fetcher = fetch, logger = con
       if (text.length > 2000) return reply({ error: "Request too large" }, 413);
       let body; try { body = JSON.parse(text); } catch { return reply({ error: "Invalid request" }, 400); }
       if (body.action !== "pay" || !UUID.test(body.id || "")) return reply({ error: "Invalid request" }, 400);
+      const numbers = body.numbers == null ? null : body.numbers;
+      if (numbers !== null && (!Array.isArray(numbers) || numbers.length > 50 || numbers.some((n) => !Number.isInteger(n) || n < 1 || n > 100000))) return reply({ error: "Choose valid numbers" }, 400);
+      const acknowledgment = typeof body.acknowledgment === "string" ? body.acknowledgment.slice(0, 5000) : null;
       stage = "member-auth";
       const key = env("SUPABASE_ANON_KEY") || JSON.parse(env("SUPABASE_PUBLISHABLE_KEYS") || "{}").default;
       const u = await fetcher(env("SUPABASE_URL") + "/auth/v1/user", { headers: { apikey: key, Authorization: auth }, signal: AbortSignal.timeout(10000) });
@@ -54,14 +57,14 @@ export function createPaymentRequestHandler({ env, fetcher = fetch, logger = con
       if (!await liveWebhookReady(env, fetcher)) return reply({ error: "Payments are temporarily unavailable. Please try again later." }, 409);
       stage = "load-request";
       let session;
-      try { session = await db("gac_payment_request_session", { p_id: body.id, p_member: user.id }); }
-      catch { return reply({ error: "This payment request is no longer open. Refresh and check its status." }, 409); }
+      try { session = await db("gac_payment_request_session", { p_id: body.id, p_member: user.id, p_numbers: numbers, p_acknowledgment: acknowledgment }); }
+      catch { return reply({ error: "That didn't go through. One of the numbers may have just been taken, or the request is no longer open. Refresh and try again." }, 409); }
       let token = session.token, expires_at = session.expires_at;
       if (!token) {
         stage = "authorize-hosted-page";
         const data = await authorize(env, "getHostedPaymentPageRequest", {
           refId: session.invoice,
-          transactionRequest: { transactionType: "authCaptureTransaction", amount: (session.amount_cents / 100).toFixed(2), order: { invoiceNumber: session.invoice, description: String(session.description).slice(0, 255) } },
+          transactionRequest: { transactionType: "authCaptureTransaction", amount: (session.amount_cents / 100).toFixed(2), order: { invoiceNumber: session.invoice, description: (String(session.description) + (Array.isArray(session.numbers) && session.numbers.length ? " · #" + session.numbers.join(", #") : "")).slice(0, 255) } },
           hostedPaymentSettings: paymentRequestSettings(gateway.origin),
         }, fetcher);
         token = data.token;
