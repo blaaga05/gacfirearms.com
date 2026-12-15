@@ -5,7 +5,7 @@ const CSS = `
 .gp{position:relative;width:100%}
 .gp-button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;background:#080d09;border:1px solid #47584b;border-radius:5px;padding:13px 14px;color:#fff;font:inherit;font-size:18px;font-weight:700;letter-spacing:.02em;text-align:left;cursor:pointer;min-height:52px}
 .gp-button:focus-visible{outline:2px solid #d4b466;outline-offset:2px}
-.gp-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-title{min-width:0;display:flex;flex-direction:column;gap:2px}.gp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gp-state{font-size:12px;font-weight:600;letter-spacing:.04em;color:#a9bc9b;text-transform:uppercase}.gp-option .gp-state{margin-left:auto;margin-right:4px;flex:none}.gp-option[aria-selected=true] .gp-state{color:#d6c08a}.gp-option>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gp-chev{flex:none;width:20px;height:20px;transition:transform .15s}
 .gp-chev path{fill:none;stroke:#c9dcc2;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .gp.open .gp-chev{transform:rotate(180deg)}
@@ -55,12 +55,15 @@ export function mountGroupPicker(select) {
 
   const titleOf = (o) => o?.dataset.title || o?.textContent || "";
   const tagged = (o, el) => { el.textContent = ""; if (o?.dataset.test === "true") { const t = document.createElement("span"); t.className = "gp-tag"; t.textContent = "TEST"; el.append(t); } el.append(document.createTextNode(titleOf(o))); };
+  const stateEl = (o) => { const s = document.createElement("span"); s.className = "gp-state"; s.textContent = o?.dataset.state || ""; return s; };
 
   function render() {
     const opts = [...select.options], current = select.selectedOptions[0];
-    tagged(current, title); button.disabled = !opts.length;
+    const name = document.createElement("span"); name.className = "gp-name"; tagged(current, name);
+    title.replaceChildren(name); if (current?.dataset.state) title.append(stateEl(current));
+    button.disabled = !opts.length;
     count.hidden = opts.length < 2; countText.textContent = opts.length + " groups";
-    button.setAttribute("aria-label", "Callsign group: " + titleOf(current) + (opts.length > 1 ? ". " + opts.length + " groups available, tap to switch" : ""));
+    button.setAttribute("aria-label", "Callsign group: " + titleOf(current) + (current?.dataset.state ? ", " + current.dataset.state : "") + (opts.length > 1 ? ". " + opts.length + " groups available, tap to switch" : ""));
     if (!opts.length) title.textContent = "No groups yet";
     list.replaceChildren();
     for (const o of opts) {
@@ -68,7 +71,7 @@ export function mountGroupPicker(select) {
       item.type = "button"; item.className = "gp-option"; item.setAttribute("role", "option"); item.dataset.value = o.value;
       item.setAttribute("aria-selected", String(o.value === select.value));
       const text = document.createElement("span"); tagged(o, text);
-      item.append(text); item.insertAdjacentHTML("beforeend", svg("gp-check", "M5 12.5l4.5 4.5L19 7.5"));
+      item.append(text); if (o.dataset.state) item.append(stateEl(o)); item.insertAdjacentHTML("beforeend", svg("gp-check", "M5 12.5l4.5 4.5L19 7.5"));
       item.onclick = () => choose(o.value);
       li.append(item); list.append(li);
     }
