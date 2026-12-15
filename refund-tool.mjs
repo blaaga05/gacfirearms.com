@@ -23,10 +23,13 @@ export function mountRefundTool({ client, mount, action, status, getMembers = ()
   function fillMembers() {
     const q = search.value.trim().toLowerCase(), keep = pick.value; pick.replaceChildren();
     const ph = el("option", "Choose a member"); ph.value = ""; pick.append(ph);
-    for (const m of getMembers().filter((m) => !q || (m.callsign + " " + (m.full_name || "")).toLowerCase().includes(q)).sort((a, b) => String(a.callsign).localeCompare(String(b.callsign)))) {
+    const matches = getMembers().filter((m) => !q || (m.callsign + " " + (m.full_name || "") + " " + (m.contact_email || "")).toLowerCase().includes(q));
+    if (q) ph.textContent = matches.length ? matches.length + " match" + (matches.length === 1 ? "" : "es") + " · choose one" : "No members match";
+    for (const m of matches.sort((a, b) => String(a.callsign).localeCompare(String(b.callsign)))) {
       const o = el("option", m.callsign + (m.full_name ? " · " + m.full_name : "")); o.value = m.user_id; pick.append(o);
     }
-    pick.value = [...pick.options].some((o) => o.value === keep) ? keep : "";
+    pick.value = keep && [...pick.options].some((o) => o.value === keep) ? keep : matches.length === 1 ? matches[0].user_id : "";
+    if (pick.value !== keep) action(loadOrders);
   }
 
   async function loadOrders() {
