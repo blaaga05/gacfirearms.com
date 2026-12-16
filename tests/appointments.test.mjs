@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { zonedToUtc, groupSlots, buildIcs, reasonLabel, fmtWhen } from '../appointments.mjs';
+
+test('shop wall-clock time converts to UTC across daylight saving', () => {
+  assert.equal(zonedToUtc('2026-12-17', '10:00', 'America/New_York').toISOString(), '2026-12-17T15:00:00.000Z');
+  assert.equal(zonedToUtc('2026-07-01', '10:00', 'America/New_York').toISOString(), '2026-07-01T14:00:00.000Z');
+});
+test('slots group by shop day, not the viewer day', () => {
+  // 03:30 UTC on the 18th is still the evening of the 17th in Georgia.
+  const g = groupSlots(['2026-12-17T15:00:00+00:00', '2026-12-18T03:30:00+00:00', '2026-12-18T15:00:00+00:00'], 'America/New_York');
+  assert.deepEqual(g.map((d) => [d.day, d.slots.length]), [['2026-12-17', 2], ['2026-12-18', 1]]);
+});
+test('calendar file carries the confirmed visit time and address', () => {
+  const ics = buildIcs({ id: 'a1', reason: 'nfa', starts_at: '2026-12-17T15:00:00Z', ends_at: '2026-12-17T15:30:00Z', contact: { address: '1 Main St, Town', phone: '555' } });
+  assert.match(ics, /DTSTART:20261217T150000Z/);
+  assert.match(ics, /LOCATION:1 Main St\\, Town/);
+  assert.match(ics, /NFA \/ suppressor paperwork/);
+});
+test('labels and formatting', () => {
+  assert.equal(reasonLabel('pickup'), 'Firearm pickup / transfer');
+  assert.equal(fmtWhen('2026-12-17T15:00:00Z', 'America/New_York'), 'Thu, Dec 17 · 10:00 AM');
+});
