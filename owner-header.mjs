@@ -57,7 +57,9 @@ export function mountOwnerHeader({doc=document,header,primaryNav,ownerMenu,owner
  ownerNav.addEventListener('click',e=>{if(e.target.closest('.admin-menu-link'))set(false)});
  close.addEventListener('click',e=>{e.stopPropagation();set(false);chip.focus()});
  // Capture phase: runs before any button or link on the page sees the tap.
- doc.addEventListener('click',e=>{if(open&&!ownerMenu.contains(e.target)&&!chip.contains(e.target)){e.preventDefault();e.stopPropagation();set(false)}},true);
+ // Only real taps close the menu: the site's background auto-refresh uses programmatic
+ // button.click() calls, which must neither close the menu nor be swallowed here.
+ doc.addEventListener('click',e=>{if(!e.isTrusted)return;if(open&&!ownerMenu.contains(e.target)&&!chip.contains(e.target)){e.preventDefault();e.stopPropagation();set(false)}},true);
  doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){set(false);chip.focus()}});
  const mo=new MutationObserver(paint);
  mo.observe(ownerMenu,{attributes:true,attributeFilter:['hidden']});
