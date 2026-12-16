@@ -97,6 +97,24 @@ function hoursEditor(s) {
   return { el: wrap, value: () => Object.fromEntries([...rows].map(([d, r]) => [d, r.value()])) };
 }
 
+// Owner home-screen reminder: confirmed visits in the next 7 days (soonest first) plus requests waiting.
+export function upcomingForBanner(list, now = Date.now()) {
+  const soon = (list || []).filter((a) => a.status === "confirmed" && new Date(a.ends_at).getTime() > now && new Date(a.starts_at).getTime() < now + 7 * 864e5)
+    .sort((x, y) => new Date(x.starts_at) - new Date(y.starts_at));
+  return { soon, waiting: (list || []).filter((a) => a.status === "requested").length };
+}
+export function relativeDay(iso, tz, now = Date.now()) {
+  const d = dayKey(iso, tz), today = dayKey(new Date(now).toISOString(), tz), tom = dayKey(new Date(now + 864e5).toISOString(), tz);
+  return d === today ? "Today" : d === tom ? "Tomorrow" : fmtDay(iso, tz);
+}
+export function countdown(iso, now = Date.now()) {
+  const mins = Math.round((new Date(iso).getTime() - now) / 60000);
+  if (mins <= 0) return "now";
+  if (mins < 60) return "in " + mins + " min";
+  if (mins < 24 * 60) { const h = Math.floor(mins / 60), m = mins % 60; return "in " + h + " hr" + (m ? " " + m + " min" : ""); }
+  return "";
+}
+
 const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:6px}.ap-card.ok{border-color:#86b495}.ap-card.wait{border-color:#d6ab62}
 .ap-when{font-size:18px;font-weight:700;color:#f1ead6}.ap-sub{font-size:13px;color:#b7c3bb;overflow-wrap:anywhere}.ap-pill{justify-self:start;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid #485c4c;color:#d5e3c9}
 .ap-pill[data-s=confirmed]{border-color:#86b495;color:#bfe3c8}.ap-pill[data-s=requested]{border-color:#d6ab62;color:#ffe1a6}.ap-pill[data-s=declined],.ap-pill[data-s=cancelled],.ap-pill[data-s=no_show]{border-color:#8a5a52;color:#f0c3b8}
@@ -120,10 +138,17 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-cal-day{margin:0;padding:0;aspect-ratio:1;min-height:38px;border-radius:50%;background:transparent;border:1px solid transparent;color:#5c6b61;font-size:15px}
 .ap-cal-day.open{color:#f3d98f;border-color:#6d5a2c;background:#1d1a10;cursor:pointer;font-weight:700}.ap-cal-day.open:hover{border-color:#d4b466}.ap-cal-day.sel{background:#d4b466;color:#1a1508;border-color:#d4b466}
 .ap-cal-foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px}.ap-cal-foot button{margin:0}
+.ap-banner{border:2px solid #d4b466;background:linear-gradient(180deg,#2a2414,#16140c);border-radius:14px;padding:14px;margin:0 0 14px;display:grid;gap:10px;box-shadow:0 0 0 4px rgba(212,180,102,.12)}
+.ap-banner-head{display:flex;align-items:center;gap:10px}.ap-banner-head strong{font-size:18px;color:#f3d98f}.ap-dot{width:10px;height:10px;border-radius:50%;background:#f3d98f;box-shadow:0 0 0 0 rgba(243,217,143,.7);animation:apPulse 1.8s infinite}
+@keyframes apPulse{0%{box-shadow:0 0 0 0 rgba(243,217,143,.7)}70%{box-shadow:0 0 0 10px rgba(243,217,143,0)}100%{box-shadow:0 0 0 0 rgba(243,217,143,0)}}
+.ap-brow{display:grid;gap:2px;padding:9px 11px;border-radius:10px;background:rgba(0,0,0,.25)}.ap-brow.now{outline:1px solid #f3d98f}
+.ap-bline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ap-btime{font-weight:800;color:#f1ead6}.ap-bcount{font-size:13px;color:#1a1508;background:#f3d98f;border-radius:999px;padding:1px 8px;font-weight:700}
+.ap-bwho{font-weight:700;color:#f1ead6;overflow-wrap:anywhere}.ap-bsub{font-size:13px;color:#c9c2a8;overflow-wrap:anywhere}
+.ap-banner .ap-actions button{min-height:40px}.ap-wait{color:#ffe1a6;font-weight:700}
 .msg-visit-btn{margin:0 0 0 auto;min-height:34px;padding:6px 12px;font-size:13px}
 `;
 
-export function mountAppointments({ client, addPanel, addAdmin, action, status, getMembers = () => [], onMemberCount = () => {}, onOwnerCount = () => {}, openMessages = () => {}, showMember = () => {} }) {
+export function mountAppointments({ client, addPanel, addAdmin, action, status, getMembers = () => [], onMemberCount = () => {}, onOwnerCount = () => {}, openMessages = () => {}, showMember = () => {}, bannerHost = null, openOwner = () => {} }) {
   if (!document.getElementById("apStyle")) { const s = el("style", STYLE); s.id = "apStyle"; document.head.append(s); }
   let owner = false, signedIn = false, mine = null, slotsData = null, book = null, ownerList = [], settings = null, ownerTab = "requests";
 
@@ -379,10 +404,34 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     for (const b of s.blackouts || []) { const r = el("div", null, "ap-actions"); const x = el("button", "Remove", "secondary"); x.type = "button"; x.onclick = () => action(async () => { await rpc(client, "gac_owner_set_blackout", { p_day: b.day, p_note: "", p_blocked: false }); await loadOwner(); }); r.append(el("span", b.day + (b.note ? " · " + b.note : ""), "ap-sub"), x); form.append(r); }
     return form;
   }
+
+  // ---------------- Owner home-screen reminder ----------------
+  let bannerEl = null, bannerTimer = null;
+  function renderBanner() {
+    if (!bannerHost) return;
+    if (!bannerEl) { bannerEl = el("section", null, "ap-banner"); bannerEl.id = "ownerVisitBanner"; bannerEl.setAttribute("aria-live", "polite"); bannerHost.prepend(bannerEl); }
+    const { soon, waiting } = upcomingForBanner(ownerList), tz = settings?.timezone || "America/New_York";
+    bannerEl.hidden = !owner || (!soon.length && !waiting); bannerEl.replaceChildren(); if (bannerEl.hidden) return;
+    const head = el("div", null, "ap-banner-head");
+    head.append(el("span", null, "ap-dot"), el("strong", soon.length ? (soon.length === 1 ? "1 upcoming visit" : soon.length + " upcoming visits") : "Visit requests"));
+    bannerEl.append(head);
+    for (const a of soon.slice(0, 3)) {
+      const cd = countdown(a.starts_at), row = el("div", null, "ap-brow" + (cd && !/hr/.test(cd) ? " now" : ""));
+      const line = el("div", null, "ap-bline"); line.append(el("span", relativeDay(a.starts_at, tz) + " · " + fmtTime(a.starts_at, tz), "ap-btime")); if (cd) line.append(el("span", cd, "ap-bcount"));
+      row.append(line, el("span", a.callsign + (a.full_name ? " · " + a.full_name : ""), "ap-bwho"), el("span", reasonLabel(a.reason) + (a.note ? " — " + a.note : ""), "ap-bsub"));
+      bannerEl.append(row);
+    }
+    if (soon.length > 3) bannerEl.append(el("div", "+ " + (soon.length - 3) + " more this week", "ap-sub"));
+    if (waiting) bannerEl.append(el("div", waiting + (waiting === 1 ? " visit request is" : " visit requests are") + " waiting for your OK", "ap-wait"));
+    const row = el("div", null, "ap-actions"), go = el("button", waiting ? "Review requests" : "Open appointments"); go.type = "button";
+    go.onclick = () => { ownerTab = waiting ? "requests" : "upcoming"; renderOwner(); openOwner(); };
+    row.append(go); bannerEl.append(row);
+  }
+  function startBannerClock() { if (bannerTimer) return; bannerTimer = setInterval(() => { if (!owner) return; renderBanner(); if (Date.now() % (5 * 60000) < 60000) loadOwner().catch(() => {}); }, 60000); }
   async function loadOwner() {
     [settings, ownerList] = await Promise.all([rpc(client, "gac_owner_appointment_settings"), rpc(client, "gac_owner_appointments")]);
     onOwnerCount(ownerList.filter((a) => a.status === "requested").length);
-    renderOwner();
+    renderOwner(); renderBanner(); startBannerClock();
   }
 
   // ---------------- Messages: "Request a visit" ----------------
@@ -419,6 +468,6 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     },
     refresh() { return Promise.all([signedIn ? loadMember() : null, owner ? loadOwner() : null]); },
     openBooking,
-    clear() { owner = false; signedIn = false; mine = null; slotsData = null; book = null; ownerList = []; settings = null; $m("apInvites").replaceChildren(); $m("apUpcoming").replaceChildren(); $m("apBook").replaceChildren(); $m("apPast").replaceChildren(); $o("apoBody").replaceChildren(); if (visitBtn) visitBtn.hidden = true; onMemberCount(0); onOwnerCount(0); },
+    clear() { owner = false; signedIn = false; mine = null; slotsData = null; book = null; ownerList = []; settings = null; $m("apInvites").replaceChildren(); $m("apUpcoming").replaceChildren(); $m("apBook").replaceChildren(); $m("apPast").replaceChildren(); $o("apoBody").replaceChildren(); if (visitBtn) visitBtn.hidden = true; if (bannerEl) bannerEl.hidden = true; if (bannerTimer) { clearInterval(bannerTimer); bannerTimer = null; } onMemberCount(0); onOwnerCount(0); },
   };
 }
