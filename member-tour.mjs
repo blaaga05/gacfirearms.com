@@ -11,7 +11,7 @@ export const TOUR_STEPS = [
   { panel: "appointments", title: "Appointments", body: "Book a visit for a firearm pickup / transfer or NFA / Form 4 paperwork. You get the address once GAC confirms." },
   { panel: "mine", title: "Digital logos", body: "Every digital logo you buy is saved here to view and download." },
   { panel: "awards", title: "My recognition", body: "When one of your numbers is recognized, it's saved here with your phone wallpaper." },
-  { panel: "profile", title: "My profile", body: "Keep your contact info and preferred FFL up to date." },
+  { panel: "profile", title: "My profile", body: "Keep your name and contact info up to date." },
   { target: "#enablePushFromToolbar", title: "Notifications", body: "Turn these on to get alerts for messages, recognitions and visits." },
   { panel: "guide", title: "How It Works", body: "The full rundown of collections, numbers and the recognition wheel.", last: true },
 ];
