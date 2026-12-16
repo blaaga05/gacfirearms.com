@@ -1,10 +1,10 @@
 export const ADMIN_SECTIONS=[
  {id:'controls',label:'Checkout controls',panels:[['checkoutControls','Checkout on/off, shipping & tax']]},
- {id:'attention',label:'Needs attention',panels:[['attention','Needs attention'],['payments','Transactions & refunds']]},
+ {id:'attention',label:'Needs attention',panels:[['attention','Needs attention'],['payments','Payments']]},
  {id:'collections',label:'Collections & Recognition',panels:[['collections','Groups & wheel'],['numberHolds','Numbers, holds & assignments'],['purchaseLogo','Purchase logos'],['wallpaper','Recognition wallpaper'],['recognitions','Recognition history']]},
  {id:'firearms',label:'Firearms & Compliance',panels:[['firearm-checkout','ATF dealer list'],['firearms','Firearm inventory'],['fastbound','FastBound connection']]},
  {id:'orders',label:'Orders & Shipping',panels:[['storeOrders','Merchandise & firearm orders']]},
- {id:'members',label:'Members & Messages',panels:[['messages','Messages, announcements & welcome'],['members','Manage members'],['paymentRequests','Charge a member']]},
+ {id:'members',label:'Members & Messages',panels:[['messages','Messages, announcements & welcome'],['members','Manage members']]},
  {id:'products',label:'Products & Inventory',panels:[['merch','Products & inventory']]},
  {id:'settings',label:'Settings',panels:[['rules','Enrollment requirements'],['pushSubscribers','Push notifications']]}
 ];
