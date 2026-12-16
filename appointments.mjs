@@ -115,6 +115,18 @@ export function countdown(iso, now = Date.now()) {
   return "";
 }
 
+// Side-scroll hints (‹ ›) for horizontally scrolling chip rows, matching the member tab bar.
+function withScrollHints(row) {
+  const wrap = el("div", null, "ap-scroll");
+  const mk = (cls, label, glyph, dir) => { const b = el("button", null, "ap-hint " + cls); b.type = "button"; b.setAttribute("aria-label", label); b.hidden = true; const g = el("span", glyph); g.setAttribute("aria-hidden", "true"); b.append(g); b.onclick = () => row.scrollBy({ left: dir * Math.max(120, row.clientWidth * 0.7), behavior: "smooth" }); return b; };
+  const prev = mk("prev", "Scroll left", "‹", -1), next = mk("next", "Scroll right", "›", 1);
+  const update = () => { const max = row.scrollWidth - row.clientWidth; prev.hidden = !(max > 2 && row.scrollLeft > 2); next.hidden = !(max > 2 && row.scrollLeft < max - 2); };
+  row.addEventListener("scroll", update, { passive: true }); window.addEventListener("resize", update);
+  if ("ResizeObserver" in window) new ResizeObserver(update).observe(row);
+  wrap.append(row, prev, next); requestAnimationFrame(update); setTimeout(update, 300);
+  return wrap;
+}
+
 const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:6px}.ap-card.ok{border-color:#86b495}.ap-card.wait{border-color:#d6ab62}
 .ap-when{font-size:18px;font-weight:700;color:#f1ead6}.ap-sub{font-size:13px;color:#b7c3bb;overflow-wrap:anywhere}.ap-pill{justify-self:start;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid #485c4c;color:#d5e3c9}
 .ap-pill[data-s=confirmed]{border-color:#86b495;color:#bfe3c8}.ap-pill[data-s=requested]{border-color:#d6ab62;color:#ffe1a6}.ap-pill[data-s=declined],.ap-pill[data-s=cancelled],.ap-pill[data-s=no_show]{border-color:#8a5a52;color:#f0c3b8}
@@ -145,6 +157,10 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-bline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ap-btime{font-weight:800;color:#f1ead6}.ap-bcount{font-size:13px;color:#1a1508;background:#f3d98f;border-radius:999px;padding:1px 8px;font-weight:700}
 .ap-bwho{font-weight:700;color:#f1ead6;overflow-wrap:anywhere}.ap-bsub{font-size:13px;color:#c9c2a8;overflow-wrap:anywhere}
 .ap-banner .ap-actions button{min-height:40px}.ap-wait{color:#ffe1a6;font-weight:700}
+.ap-scroll{position:relative;min-width:0}.ap-scroll .ap-chips{min-width:0}.ap-hint{position:absolute;top:0;bottom:8px;z-index:2;display:flex;align-items:center;width:56px;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;cursor:pointer;color:#dce6dd;min-height:0!important}
+.ap-hint[hidden]{display:none}.ap-hint span{display:grid;place-items:center;width:30px;height:30px;border:1px solid #3c4d41;border-radius:999px;background:#111915;font-size:20px;line-height:1;box-shadow:0 2px 10px #000a}
+.ap-hint.next{right:0;justify-content:flex-end;background:linear-gradient(90deg,rgba(16,23,17,0),#101711 55%)!important}.ap-hint.prev{left:0;justify-content:flex-start;background:linear-gradient(270deg,rgba(16,23,17,0),#101711 55%)!important}
+.ap-hint.next span{animation:apHintNudge 1.6s ease-in-out 2}@keyframes apHintNudge{0%,100%{transform:none}50%{transform:translateX(4px)}}@media(prefers-reduced-motion:reduce){.ap-hint.next span{animation:none}}
 .msg-visit-btn{margin:0 0 0 auto;min-height:34px;padding:6px 12px;font-size:13px}
 `;
 
@@ -226,7 +242,7 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     form.append(el("h3", "Book a visit"), el("p", "1 · What is the visit for?", "ap-step"));
     const reasons = el("div", null, "ap-chips");
     for (const [k, label] of REASONS) { const b = el("button", label, "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.reason === k)); b.onclick = () => { book.reason = k; renderBooking(); }; reasons.append(b); }
-    form.append(reasons);
+    form.append(withScrollHints(reasons));
     const note = el("textarea"); note.rows = 2; note.maxLength = 500; note.id = "apNote"; note.value = book.note;
     note.placeholder = book.reason === "other" ? "Tell GAC what the visit is for (required)" : "Anything GAC should know? (optional)";
     note.oninput = () => { book.note = note.value; };
