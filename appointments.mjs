@@ -45,19 +45,14 @@ export const to24 = (h, m, pm) => String((h % 12) + (pm ? 12 : 0)).padStart(2, "
 export const label12 = (hhmm) => { const t = to12(hhmm); return t.h + ":" + String(t.m).padStart(2, "0") + " " + (t.pm ? "PM" : "AM"); };
 const minutesOf = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 
-// Time control with a big AM / PM switch so morning vs evening can't be mixed up.
+// Native time picker (the one the phone shows) plus a clear AM / PM badge beside it. Tapping the badge flips AM/PM.
 function timeControl(value, onChange) {
-  const t = to12(value), hour = el("select"), min = el("select"), ampm = el("div", null, "ap-ampm");
-  for (let h = 1; h <= 12; h++) hour.append(new Option(String(h), String(h)));
-  const mins = [0, 15, 30, 45]; if (!mins.includes(t.m)) mins.push(t.m); mins.sort((a, b) => a - b);
-  for (const m of mins) min.append(new Option(String(m).padStart(2, "0"), String(m)));
-  hour.value = String(t.h); min.value = String(t.m);
-  hour.setAttribute("aria-label", "Hour"); min.setAttribute("aria-label", "Minutes");
-  let pm = t.pm; const am = el("button", "AM"), pmB = el("button", "PM"); am.type = pmB.type = "button";
-  const paint = () => { am.setAttribute("aria-pressed", String(!pm)); pmB.setAttribute("aria-pressed", String(pm)); };
-  am.onclick = () => { pm = false; paint(); onChange(); }; pmB.onclick = () => { pm = true; paint(); onChange(); };
-  hour.onchange = min.onchange = onChange; ampm.append(am, pmB); paint();
-  return { parts: [hour, min, ampm], get: () => to24(Number(hour.value), Number(min.value), pm), set(v) { const x = to12(v); hour.value = String(x.h); if (![...min.options].some((o) => o.value === String(x.m))) min.append(new Option(String(x.m).padStart(2, "0"), String(x.m))); min.value = String(x.m); pm = x.pm; paint(); } };
+  const input = el("input"), badge = el("button", null, "ap-ampm-badge"); input.type = "time"; input.step = 900; input.value = value; badge.type = "button";
+  const paint = () => { const pm = Number((input.value || "00:00").split(":")[0]) >= 12; badge.dataset.pm = String(pm); badge.textContent = pm ? "☾ PM" : "☀ AM"; badge.setAttribute("aria-label", (pm ? "PM" : "AM") + " — tap to switch"); };
+  input.addEventListener("input", () => { paint(); onChange(); }); input.addEventListener("change", () => { paint(); onChange(); });
+  badge.onclick = () => { const [h, m] = (input.value || "00:00").split(":").map(Number); input.value = String((h + 12) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0"); paint(); onChange(); };
+  paint();
+  return { parts: [input, badge], get: () => input.value, set(v) { input.value = v; paint(); } };
 }
 
 // Weekly hours editor with Copy / Paste (e.g. copy Monday, paste to Mon–Fri).
@@ -89,10 +84,8 @@ function hoursEditor(s) {
     };
     const from = timeControl(r?.[0] || "10:00", update), to = timeControl(r?.[1] || "17:00", update);
     const lines = el("div"); lines.style.cssText = "display:grid;gap:6px";
-    const l1 = el("div", null, "ap-tline"), l2 = el("div", null, "ap-tline"), colon = () => el("span", ":");
-    l1.append(el("span", "Opens"), from.parts[0], from.parts[1], from.parts[2]); l2.append(el("span", "Closes"), to.parts[0], to.parts[1], to.parts[2]);
-    from.parts[0].after(colon()); to.parts[0].after(colon());
-    l1.style.gridTemplateColumns = l2.style.gridTemplateColumns = "54px auto 6px auto 1fr";
+    const l1 = el("div", null, "ap-tline"), l2 = el("div", null, "ap-tline");
+    l1.append(el("span", "Opens"), ...from.parts); l2.append(el("span", "Closes"), ...to.parts);
     lines.append(l1, l2); box.append(top, lines); wrap.append(box);
     open.onchange = update;
     copy.onclick = () => { clip = { name, open: open.checked, from: from.get(), to: to.get() }; showClip(); };
@@ -114,9 +107,10 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-hours{display:grid;gap:8px}.ap-day-row{border:1px solid #2c3a30;border-radius:10px;padding:10px;display:grid;gap:8px}.ap-day-row.closed{opacity:.7}
 .ap-day-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ap-day-top label{display:flex;align-items:center;gap:8px;font-weight:700;color:#f1ead6;min-width:118px}.ap-day-top label input{width:auto;margin:0}
 .ap-day-sum{font-size:13px;color:#b7c3bb;flex:1;min-width:120px}.ap-day-sum.bad{color:#f0a08f}.ap-day-top button{margin:0;min-height:34px;padding:5px 11px;font-size:13px}
-.ap-tline{display:grid;grid-template-columns:54px auto auto 1fr;gap:6px;align-items:center}.ap-tline>span{font-size:13px;color:#b7c3bb}.ap-tline select{margin:0;width:auto;min-width:64px;padding:8px 6px;font-size:16px}
-.ap-ampm{display:inline-flex;border:1px solid #47584b;border-radius:8px;overflow:hidden;justify-self:start}.ap-ampm button{margin:0;border:0;border-radius:0;min-height:40px;min-width:50px;padding:6px 10px;background:transparent;color:#8fa396;font-weight:700}
-.ap-ampm button[aria-pressed=true]{background:#d4b466;color:#1a1508}.ap-clip[hidden]{display:none}.ap-clip{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px dashed #c6a65a;border-radius:10px;padding:10px;background:#1b1810}.ap-clip button{margin:0;min-height:36px;padding:6px 12px;font-size:14px}
+.ap-tline{display:grid;grid-template-columns:54px minmax(0,1fr) 84px;gap:8px;align-items:center}.ap-tline>span{font-size:13px;color:#b7c3bb}.ap-tline input[type=time]{margin:0;min-width:0;width:100%;padding:9px 8px;font-size:16px}
+.ap-ampm-badge{margin:0;min-height:42px;padding:6px 8px;border-radius:999px;font-weight:800;font-size:15px;letter-spacing:.04em;border:2px solid}
+.ap-ampm-badge[data-pm=false]{background:#16303d;border-color:#6fb6d9;color:#bfe6fa}.ap-ampm-badge[data-pm=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}
+.ap-clip[hidden]{display:none}.ap-clip{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px dashed #c6a65a;border-radius:10px;padding:10px;background:#1b1810}.ap-clip button{margin:0;min-height:36px;padding:6px 12px;font-size:14px}
 .ap-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.ap-tabs button{margin:0;min-height:38px;padding:8px 14px}.ap-tabs button[aria-selected=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}.ap-tabs .n{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;border-radius:9px;background:#d4b466;color:#1a1508;font-size:12px;font-weight:700}
 .ap-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.ap-grid2 label{display:grid;gap:4px}.ap-grid2 input,.ap-grid2 textarea{margin:0}.ap-empty{color:#b7c3bb;padding:10px 0}.ap-day{margin:14px 0 2px;color:#c9dcc2;font-weight:700}
 .ap-daybtn{display:flex;align-items:center;gap:10px;width:100%;margin:0;min-height:48px;text-align:left;font-size:17px}.ap-daybtn .ap-caret{margin-left:auto;color:#c6a65a}
