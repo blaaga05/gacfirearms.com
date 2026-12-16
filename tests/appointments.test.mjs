@@ -21,3 +21,12 @@ test('labels and formatting', () => {
   assert.equal(reasonLabel('pickup'), 'Firearm pickup / transfer');
   assert.equal(fmtWhen('2026-12-17T15:00:00Z', 'America/New_York'), 'Thu, Dec 17 · 10:00 AM');
 });
+import { to12, to24, label12 } from '../appointments.mjs';
+test('12-hour conversion keeps AM and PM straight', () => {
+  assert.deepEqual(to12('17:30'), { h: 5, m: 30, pm: true });
+  assert.deepEqual(to12('00:15'), { h: 12, m: 15, pm: false });
+  assert.equal(to24(12, 0, false), '00:00');
+  assert.equal(to24(12, 0, true), '12:00');
+  assert.equal(to24(5, 30, true), '17:30');
+  assert.equal(label12('05:25'), '5:25 AM');
+});

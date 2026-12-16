@@ -39,6 +39,71 @@ export function buildIcs(appt) {
     "END:VEVENT", "END:VCALENDAR"].join("\r\n");
 }
 
+
+export const to12 = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return { h: h % 12 || 12, m, pm: h >= 12 }; };
+export const to24 = (h, m, pm) => String((h % 12) + (pm ? 12 : 0)).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+export const label12 = (hhmm) => { const t = to12(hhmm); return t.h + ":" + String(t.m).padStart(2, "0") + " " + (t.pm ? "PM" : "AM"); };
+const minutesOf = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+
+// Time control with a big AM / PM switch so morning vs evening can't be mixed up.
+function timeControl(value, onChange) {
+  const t = to12(value), hour = el("select"), min = el("select"), ampm = el("div", null, "ap-ampm");
+  for (let h = 1; h <= 12; h++) hour.append(new Option(String(h), String(h)));
+  const mins = [0, 15, 30, 45]; if (!mins.includes(t.m)) mins.push(t.m); mins.sort((a, b) => a - b);
+  for (const m of mins) min.append(new Option(String(m).padStart(2, "0"), String(m)));
+  hour.value = String(t.h); min.value = String(t.m);
+  hour.setAttribute("aria-label", "Hour"); min.setAttribute("aria-label", "Minutes");
+  let pm = t.pm; const am = el("button", "AM"), pmB = el("button", "PM"); am.type = pmB.type = "button";
+  const paint = () => { am.setAttribute("aria-pressed", String(!pm)); pmB.setAttribute("aria-pressed", String(pm)); };
+  am.onclick = () => { pm = false; paint(); onChange(); }; pmB.onclick = () => { pm = true; paint(); onChange(); };
+  hour.onchange = min.onchange = onChange; ampm.append(am, pmB); paint();
+  return { parts: [hour, min, ampm], get: () => to24(Number(hour.value), Number(min.value), pm), set(v) { const x = to12(v); hour.value = String(x.h); if (![...min.options].some((o) => o.value === String(x.m))) min.append(new Option(String(x.m).padStart(2, "0"), String(x.m))); min.value = String(x.m); pm = x.pm; paint(); } };
+}
+
+// Weekly hours editor with Copy / Paste (e.g. copy Monday, paste to Mon–Fri).
+function hoursEditor(s) {
+  const wrap = el("div", null, "ap-hours"), clipBar = el("div", null, "ap-clip"); clipBar.hidden = true;
+  const rows = new Map(); let clip = null;
+  const slotLen = () => (Number(s.slot_minutes) || 30) + (Number(s.buffer_minutes) || 0);
+  const showClip = () => {
+    clipBar.replaceChildren(); clipBar.hidden = !clip; if (!clip) return;
+    clipBar.append(el("span", "Copied " + clip.name + (clip.open ? " · " + label12(clip.from) + " – " + label12(clip.to) : " · Closed"), "ap-sub"));
+    const btn = (label, days) => { const b = el("button", label); b.type = "button"; b.onclick = () => { for (const d of days) rows.get(d).paste(clip); }; clipBar.append(b); };
+    btn("Paste to Mon–Fri", ["1", "2", "3", "4", "5"]); btn("Paste to every day", ["1", "2", "3", "4", "5", "6", "7"]);
+    const x = el("button", "Done", "secondary"); x.type = "button"; x.onclick = () => { clip = null; showClip(); for (const r of rows.values()) r.refresh(); }; clipBar.append(x);
+    for (const r of rows.values()) r.refresh();
+  };
+  for (const [d, name] of DAYS) {
+    const r = (s.weekly?.[d] || [])[0], box = el("div", null, "ap-day-row"); box.dataset.day = d;
+    const top = el("div", null, "ap-day-top"), lab = el("label"), open = el("input"); open.type = "checkbox"; open.checked = !!r;
+    lab.append(open, document.createTextNode(name)); const sum = el("span", "", "ap-day-sum");
+    const copy = el("button", "Copy", "secondary"), paste = el("button", "Paste here", "secondary"); copy.type = paste.type = "button";
+    top.append(lab, sum, copy, paste);
+    const update = () => {
+      box.classList.toggle("closed", !open.checked); lines.style.display = open.checked ? "grid" : "none";
+      if (!open.checked) { sum.textContent = "Closed"; sum.classList.remove("bad"); return; }
+      const a = from.get(), b = to.get(), mins = minutesOf(b) - minutesOf(a);
+      if (mins <= 0) { sum.textContent = "Closes before it opens — check AM / PM"; sum.classList.add("bad"); return; }
+      sum.classList.remove("bad"); const n = Math.floor((mins + (Number(s.buffer_minutes) || 0)) / slotLen());
+      sum.textContent = label12(a) + " – " + label12(b) + " · " + n + " visit" + (n === 1 ? "" : "s");
+    };
+    const from = timeControl(r?.[0] || "10:00", update), to = timeControl(r?.[1] || "17:00", update);
+    const lines = el("div"); lines.style.cssText = "display:grid;gap:6px";
+    const l1 = el("div", null, "ap-tline"), l2 = el("div", null, "ap-tline"), colon = () => el("span", ":");
+    l1.append(el("span", "Opens"), from.parts[0], from.parts[1], from.parts[2]); l2.append(el("span", "Closes"), to.parts[0], to.parts[1], to.parts[2]);
+    from.parts[0].after(colon()); to.parts[0].after(colon());
+    l1.style.gridTemplateColumns = l2.style.gridTemplateColumns = "54px auto 6px auto 1fr";
+    lines.append(l1, l2); box.append(top, lines); wrap.append(box);
+    open.onchange = update;
+    copy.onclick = () => { clip = { name, open: open.checked, from: from.get(), to: to.get() }; showClip(); };
+    paste.onclick = () => rows.get(d).paste(clip);
+    rows.set(d, { paste(c) { if (!c) return; open.checked = c.open; from.set(c.from); to.set(c.to); update(); }, refresh() { paste.hidden = !clip; copy.hidden = !!clip; }, value: () => (open.checked ? [[from.get(), to.get()]] : []) });
+    rows.get(d).refresh(); update();
+  }
+  wrap.prepend(clipBar);
+  return { el: wrap, value: () => Object.fromEntries([...rows].map(([d, r]) => [d, r.value()])) };
+}
+
 const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:6px}.ap-card.ok{border-color:#86b495}.ap-card.wait{border-color:#d6ab62}
 .ap-when{font-size:18px;font-weight:700;color:#f1ead6}.ap-sub{font-size:13px;color:#b7c3bb;overflow-wrap:anywhere}.ap-pill{justify-self:start;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid #485c4c;color:#d5e3c9}
 .ap-pill[data-s=confirmed]{border-color:#86b495;color:#bfe3c8}.ap-pill[data-s=requested]{border-color:#d6ab62;color:#ffe1a6}.ap-pill[data-s=declined],.ap-pill[data-s=cancelled],.ap-pill[data-s=no_show]{border-color:#8a5a52;color:#f0c3b8}
@@ -46,7 +111,12 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}.ap-chips button{margin:0;flex:0 0 auto;min-height:40px;padding:8px 14px;white-space:nowrap}.ap-chips button[aria-pressed=true],.ap-times button[aria-pressed=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}
 .ap-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.ap-times button{margin:0;min-height:40px;padding:8px 0}.ap-form{display:grid;gap:10px;max-width:620px}.ap-form textarea,.ap-form input,.ap-form select{margin:0}
 .ap-step{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#c6a65a;margin:6px 0 0}.ap-invite{border:1px solid #d6ab62;background:#221d10;border-radius:12px;padding:14px;display:grid;gap:8px;margin:10px 0}
-.ap-hours{display:grid;gap:6px}.ap-hours .row{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}.ap-hours input[type=time]{padding:8px 6px;font-size:15px;min-width:0;width:100%}.ap-hours input[type=time]{margin:0}.ap-hours .row.closed input[type=time]{opacity:.35}
+.ap-hours{display:grid;gap:8px}.ap-day-row{border:1px solid #2c3a30;border-radius:10px;padding:10px;display:grid;gap:8px}.ap-day-row.closed{opacity:.7}
+.ap-day-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ap-day-top label{display:flex;align-items:center;gap:8px;font-weight:700;color:#f1ead6;min-width:118px}.ap-day-top label input{width:auto;margin:0}
+.ap-day-sum{font-size:13px;color:#b7c3bb;flex:1;min-width:120px}.ap-day-sum.bad{color:#f0a08f}.ap-day-top button{margin:0;min-height:34px;padding:5px 11px;font-size:13px}
+.ap-tline{display:grid;grid-template-columns:54px auto auto 1fr;gap:6px;align-items:center}.ap-tline>span{font-size:13px;color:#b7c3bb}.ap-tline select{margin:0;width:auto;min-width:64px;padding:8px 6px;font-size:16px}
+.ap-ampm{display:inline-flex;border:1px solid #47584b;border-radius:8px;overflow:hidden;justify-self:start}.ap-ampm button{margin:0;border:0;border-radius:0;min-height:40px;min-width:50px;padding:6px 10px;background:transparent;color:#8fa396;font-weight:700}
+.ap-ampm button[aria-pressed=true]{background:#d4b466;color:#1a1508}.ap-clip[hidden]{display:none}.ap-clip{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px dashed #c6a65a;border-radius:10px;padding:10px;background:#1b1810}.ap-clip button{margin:0;min-height:36px;padding:6px 12px;font-size:14px}
 .ap-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.ap-tabs button{margin:0;min-height:38px;padding:8px 14px}.ap-tabs button[aria-selected=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}.ap-tabs .n{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;border-radius:9px;background:#d4b466;color:#1a1508;font-size:12px;font-weight:700}
 .ap-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.ap-grid2 label{display:grid;gap:4px}.ap-grid2 input,.ap-grid2 textarea{margin:0}.ap-empty{color:#b7c3bb;padding:10px 0}.ap-day{margin:14px 0 2px;color:#c9dcc2;font-weight:700}
 .ap-daybtn{display:flex;align-items:center;gap:10px;width:100%;margin:0;min-height:48px;text-align:left;font-size:17px}.ap-daybtn .ap-caret{margin-left:auto;color:#c6a65a}
@@ -293,15 +363,8 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     const grid = el("div", null, "ap-grid2"); const field = (label, key, type = "input") => { const l = el("label", label); const i = el(type === "textarea" ? "textarea" : "input"); if (type === "textarea") i.rows = 2; else i.type = type; i.value = s[key] ?? ""; i.dataset.key = key; l.append(i); grid.append(l); return i; };
     field("Address", "address"); field("Phone", "phone", "tel"); field("Email", "email", "email"); field("Directions / parking", "directions", "textarea"); field("What to bring", "bring_note", "textarea");
     form.append(grid, el("p", "Open hours (" + ({ "America/New_York": "Eastern", "America/Chicago": "Central", "America/Denver": "Mountain", "America/Los_Angeles": "Pacific" }[s.timezone] || s.timezone) + " time)", "ap-step"));
-    const hours = el("div", null, "ap-hours");
-    for (const [d, name] of DAYS) {
-      const r = (s.weekly?.[d] || [])[0], row = el("div", null, "row" + (r ? "" : " closed")); row.dataset.day = d;
-      const open = el("input"); open.type = "checkbox"; open.checked = !!r; const from = el("input"), to = el("input"); from.type = to.type = "time"; from.step = to.step = 900; from.value = r?.[0] || "10:00"; to.value = r?.[1] || "17:00";
-      open.onchange = () => row.classList.toggle("closed", !open.checked);
-      const lab = el("label", null, "check"); lab.append(open, document.createTextNode(" " + name.slice(0, 3)));
-      row.append(lab, from, to); hours.append(row);
-    }
-    form.append(hours, el("p", "Booking rules", "ap-step"));
+    const hours = hoursEditor(s);
+    form.append(hours.el, el("p", "Booking rules", "ap-step"));
     const rules = el("div", null, "ap-grid2");
     const num = (label, key, min, max) => { const l = el("label", label); const i = el("input"); i.type = "number"; i.min = min; i.max = max; i.value = s[key]; i.dataset.key = key; l.append(i); rules.append(l); return i; };
     num("Visit length (minutes)", "slot_minutes", 10, 240); num("Break between visits (minutes)", "buffer_minutes", 0, 120); num("Minimum notice (hours)", "min_notice_hours", 0, 336); num("How far ahead (days)", "max_days_ahead", 1, 120); num("Member can cancel until (hours before)", "cancel_cutoff_hours", 0, 168);
@@ -310,8 +373,9 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     save.onclick = () => action(async () => {
       const p = { enabled: onBox.checked, weekly: {} };
       for (const i of form.querySelectorAll("[data-key]")) p[i.dataset.key] = i.type === "number" ? Number(i.value) : i.value.trim();
-      for (const row of hours.children) { const [open, from, to] = row.querySelectorAll("input"); p.weekly[row.dataset.day] = open.checked ? [[from.value, to.value]] : []; }
-      await rpc(client, "gac_owner_save_appointment_settings", { p }); status("Appointment settings saved."); await loadOwner();
+      p.weekly = hours.value();
+      for (const [d, r] of Object.entries(p.weekly)) if (r.length && r[0][0] >= r[0][1]) throw Error(DAYS.find(([k]) => k === d)[1] + ": closing time must be after opening time.");
+      await rpc(client, "gac_owner_save_appointment_settings", { p }); status("Appointment settings saved."); await loadOwner(); await loadMember().catch(() => {});
     });
     form.append(save, el("p", "Days off", "ap-step"));
     const offRow = el("div", null, "ap-actions"), offDay = el("input"), offNote = el("input"), add = el("button", "Block day", "secondary");
