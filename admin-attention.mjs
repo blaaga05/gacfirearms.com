@@ -4,6 +4,7 @@ const ROWS = [
   ["firearmHolds", "Firearm orders with a card hold waiting for your decision", "storeOrders", "Review orders", "gac:orders-open-firearms"],
   ["firearmRequests", "Firearm order requests to review", "firearms", "Review requests"],
   ["storeOrders", "Merchandise orders to ship or payments to review", "storeOrders", "Open orders"],
+  ["appointments", "Visit requests waiting for you to confirm", "appointments", "Review visits"],
   ["lowStock", "Products at or below their minimum stock", "merch", "Open stock", "gac:merch-open-stock"]
 ];
 export function mountAdminAttention({ addAdmin, onJump }) {
