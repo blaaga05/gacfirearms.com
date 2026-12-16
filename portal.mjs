@@ -25,7 +25,7 @@ import {mountSharedRecognition,personalRecognitionReady} from './shared-recognit
 import {mountNumberReservations,collectionIsOpen} from './number-reservations.mjs?v=20261215-held';
 import {mountNotificationPrefs} from './notification-prefs.mjs?v=1';
 import {wheelSequence} from './wheel-sequence.mjs?v=20261011-multi-spin';
-import {mountMessages} from './messages.mjs?v=20261214-messages-redesign'
+import {mountMessages} from './messages.mjs?v=20261216-chat-scroll'
 import {renderLogoVault,renderWinnersCircle,winnersCircleShell,cachedImageBlob,cachedImageUrl,clearMemberImageCache} from './member-showcase.mjs?v=20261214-emblem2';
 export function mountPortal({client,api,status,action,refresh}){
  const $=id=>document.getElementById(id),el=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;return x},read=async q=>{const {data,error}=await q;if(error)throw error;return data};
