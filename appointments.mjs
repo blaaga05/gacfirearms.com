@@ -303,6 +303,8 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     update();
   }
 
+  mountMessageButton();
+
   return {
     async sync(isOwner, isSignedIn = true) {
       owner = !!isOwner; signedIn = !!isSignedIn; mountMessageButton(); if (visitBtn) visitBtn.hidden = !owner || visitBtn.hidden;
