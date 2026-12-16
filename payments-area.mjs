@@ -52,7 +52,8 @@ export function mountPaymentsArea({ client, card, workspace, requestPanel, contr
   const count = el("p", "", "pa-count"), list = el("div"), more = el("button", "Show more", "secondary pa-more"); more.type = "button";
   panes.activity.append(tools, count, list, more);
   // Request payment
-  if (requestPanel) panes.request.append(...requestPanel.children);
+  // Move the whole panel (not just its children): payment-requests.mjs looks its fields up inside this element.
+  if (requestPanel) { requestPanel.hidden = false; panes.request.append(requestPanel); }
   // Refunds
   if (refundTool) panes.refunds.append(refundTool);
   if (refundRelease) { const t = refundRelease.querySelector("h3"); if (t) t.textContent = "Refunds made in Authorize.net"; panes.refunds.append(refundRelease); }
