@@ -19,7 +19,7 @@ function keyOf(node) {
   if (node.tagName === "BUTTON" && !node.id) return "footer";
   return null;
 }
-export function mountCollectionTabs({ panel, $ }) {
+export function mountCollectionTabs({ panel, $, wheelExtras = [] }) {
   const form = $("wheelForm"), createForm = $("collectionForm");
   if (!form || !createForm || form.dataset.tabbed) return;
   form.dataset.tabbed = "1";
@@ -63,6 +63,8 @@ export function mountCollectionTabs({ panel, $ }) {
   const submit = footer.querySelector("button:not([type=button])"); if (submit) submit.textContent = "Save changes";
   if ($("saveAndComposePush")) $("saveAndComposePush").textContent = "Save & compose push";
   form.append(...(buckets.top || []), banner, editPane, schedPane, wheelPane, footer);
+  // Extra owner tools that belong with the wheel (e.g. the pre-spin payment check).
+  for (const n of wheelExtras) if (n) wheelPane.append(n);
 
   // --- Tabs
   const bar = document.createElement("div"); bar.setAttribute("role", "tablist"); bar.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;margin:0 0 14px;border-bottom:1px solid #405140";

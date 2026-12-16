@@ -84,6 +84,7 @@ export function mountRefundTool({ client, mount, action, status, getMembers = ()
   return {
     async sync(isOwner) { epoch++; owner = isOwner; box.hidden = !owner; if (!owner) return this.clear(); fillMembers(); await Promise.all([loadRecent(), loadOrders()]).catch(() => {}); },
     refresh: () => Promise.all([loadRecent(), loadOrders()]),
+    openFor(memberId) { search.value = ""; fillMembers(); if ([...pick.options].some((o) => o.value === memberId)) { pick.value = memberId; action(loadOrders); } box.scrollIntoView?.({ block: "start" }); },
     clear() { epoch++; owner = false; box.hidden = true; orders.replaceChildren(); recent.replaceChildren(); note.textContent = ""; search.value = ""; pick.replaceChildren(); },
   };
 }
