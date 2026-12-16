@@ -19,7 +19,7 @@ function keyOf(node) {
   if (node.tagName === "BUTTON" && !node.id) return "footer";
   return null;
 }
-export function mountCollectionTabs({ panel, $, wheelExtras = [] }) {
+export function mountCollectionTabs({ panel, $, wheelExtras = [], scheduleTop = [] }) {
   const form = $("wheelForm"), createForm = $("collectionForm");
   if (!form || !createForm || form.dataset.tabbed) return;
   form.dataset.tabbed = "1";
@@ -65,6 +65,19 @@ export function mountCollectionTabs({ panel, $, wheelExtras = [] }) {
   form.append(...(buckets.top || []), banner, editPane, schedPane, wheelPane, footer);
   // Extra owner tools that belong with the wheel (e.g. the pre-spin payment check).
   for (const n of wheelExtras) if (n) wheelPane.append(n);
+  // Schedule tab: payment check sits right above the recognition time (wheel full → check payments → set time).
+  for (const n of [...scheduleTop].reverse()) if (n) schedPane.prepend(n);
+  // "Recognize a number now" is only a fallback if automatic recognition was left off: tuck it away.
+  const drawCard = $("ownerDraw")?.closest(".card");
+  if (drawCard && !drawCard.closest("details.manual-draw")) {
+    const fold = document.createElement("details"); fold.className = "manual-draw"; fold.style.cssText = "margin-top:18px;border:1px solid #405140;border-radius:8px;padding:10px 12px";
+    const sum = document.createElement("summary"); sum.textContent = "Manual recognition (only if automatic was left off)"; sum.style.cssText = "cursor:pointer;color:#b7c3bb;font-size:14px";
+    drawCard.before(fold); fold.append(sum, drawCard); drawCard.style.marginTop = "12px";
+    wheelPane.append(fold);
+  }
+  // Setting a recognition time turns automatic recognition on by default (it can still be unticked).
+  const sched = $("wheelSchedule"), auto = $("automatic");
+  if (sched && auto) { let before = sched.value; const onTime = () => { if (sched.value && sched.value !== before && !auto.checked) auto.checked = true; before = sched.value; }; sched.addEventListener("change", onTime); sched.addEventListener("input", onTime); }
 
   // --- Tabs
   const bar = document.createElement("div"); bar.setAttribute("role", "tablist"); bar.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;margin:0 0 14px;border-bottom:1px solid #405140";

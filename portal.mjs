@@ -1,11 +1,11 @@
 import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-reference';
-import {mountOwnerHeader} from './owner-header.mjs?v=20261214-owner-header';
+import {mountOwnerHeader} from './owner-header.mjs?v=20261215-autoclick';
 import {mountAdminNavigation} from './admin-navigation.mjs?v=20261215-area1';
 import {mountMerchAdmin} from './merch-admin.mjs?v=20261212-overhaul';
 import {mountFirearmAdmin} from './firearm-admin.mjs?v=20261214-blocked1';
 import {mountFirearmCheckoutAdmin} from './firearm-checkout-admin.mjs?v=20261213-switch';
 import {mountAdminAttention} from './admin-attention.mjs?v=2';
-import {mountCollectionTabs} from './collection-tabs.mjs?v=4';
+import {mountCollectionTabs} from './collection-tabs.mjs?v=5';
 import {mountPaymentTabs} from './payments-tabs.mjs?v=2';
 import {mountMerchStock} from './merch-stock.mjs?v=2';
 import {mountSimpleTabs} from './simple-tabs.mjs?v=4';
@@ -14,6 +14,7 @@ import {mountPaymentRequests} from './payment-requests.mjs?v=20261215-payreq3';
 import {mountGroupPicker} from './group-picker.mjs?v=20261215-picker3';
 import {mountRefundTool} from './refund-tool.mjs?v=20261215-refund3';
 import {mountPaymentsArea} from './payments-area.mjs?v=20261215-area2';
+import {mountSpinCheck} from './spin-check.mjs?v=20261215-spin1';
 import {mountHostedCheckout} from './hosted-checkout.mjs?v=20261215-area1';
 import {mountManualAssignment} from './manual-assignment.mjs?v=20261212-tabs5';
 import {mountAdminAnnouncements} from './admin-announcements.mjs?v=20261125-push-announcements';
@@ -416,7 +417,7 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  paymentRequests=mountPaymentRequests({client,addAdmin,memberMount:storeOrdersPanel,action,status,getCollections:()=>collections,getAcknowledgment:()=>purchaseAckStatement});
  paymentsArea=mountPaymentsArea({client,card:adminPanels.payments.querySelector('.payments-card'),workspace:adminPanels.payments.querySelector('#paymentWorkspace'),requestPanel:adminPanels.paymentRequests,controlsHost:adminPanels.checkoutControls,action,status,messageMember:id=>action(async()=>{show('messages');await messageUI.openMember(id);}),openRefund:id=>refundTool?.openFor(id),onTodo:count=>adminNavigation?.setIndicator('payments',count,'payment items need you')});
  {const fcCard=document.getElementById('fcOrders')?.closest('.card'),h=fcCard?.querySelector('h2');if(h)h.textContent='Firearm orders';const so=adminPanels.storeOrders;if(fcCard){so.append(fcCard);fcCard.id='soFirearms';}const tabs=mountSimpleTabs({panel:so,tabs:[['merch','Merchandise',[so.querySelector('#soMerch')]],['firearms','Firearms',[fcCard].filter(Boolean)],['reviews','Payment reviews',[so.querySelector('#soReviews')]]],openEvent:'gac:orders-open-firearms',openKey:'firearms'});}
- mountCollectionTabs({panel:adminPanels.collections,$,wheelExtras:[paymentsArea?.readiness]});
+ {const spinCheck=mountSpinCheck({client,action,getGroup:()=>collections.find(c=>c.id===$('ownerGroup').value)});$('ownerGroup').addEventListener('change',()=>spinCheck.reset());mountCollectionTabs({panel:adminPanels.collections,$,scheduleTop:[spinCheck.el]});}
  {const pp=adminPanels.pushSubscribers;mountSimpleTabs({panel:pp,tabs:[['you','Alerts to you',[pp.querySelector('#pushTabYou')]],['members','Alerts to members',[pp.querySelector('#pushTabMembers')]],['subs','Subscribers',[pp.querySelector('#pushTabSubs')]]]});}
  adminNavigation=mountAdminNavigation({admin,nav:adminNav,menu:ownerMenuItems,panels:adminPanels,onSelect:key=>{show('admin');showAdmin(key);}})
  for(const x of admin.querySelectorAll('[data-copy]'))delete x.dataset.copy;
