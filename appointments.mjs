@@ -48,7 +48,7 @@ const minutesOf = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return
 // Native time picker (the one the phone shows) plus a clear AM / PM badge beside it. Tapping the badge flips AM/PM.
 function timeControl(value, onChange) {
   const input = el("input"), badge = el("button", null, "ap-ampm-badge"); input.type = "time"; input.step = 900; input.value = value; badge.type = "button";
-  const paint = () => { const pm = Number((input.value || "00:00").split(":")[0]) >= 12; badge.dataset.pm = String(pm); badge.textContent = pm ? "☾ PM" : "☀ AM"; badge.setAttribute("aria-label", (pm ? "PM" : "AM") + " — tap to switch"); };
+  const paint = () => { const pm = Number((input.value || "00:00").split(":")[0]) >= 12; badge.dataset.pm = String(pm); badge.textContent = pm ? "PM" : "AM"; badge.setAttribute("aria-label", (pm ? "PM" : "AM") + " — tap to switch"); };
   input.addEventListener("input", () => { paint(); onChange(); }); input.addEventListener("change", () => { paint(); onChange(); });
   badge.onclick = () => { const [h, m] = (input.value || "00:00").split(":").map(Number); input.value = String((h + 12) % 24).padStart(2, "0") + ":" + String(m).padStart(2, "0"); paint(); onChange(); };
   paint();
@@ -107,8 +107,8 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-hours{display:grid;gap:8px}.ap-day-row{border:1px solid #2c3a30;border-radius:10px;padding:10px;display:grid;gap:8px}.ap-day-row.closed{opacity:.7}
 .ap-day-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ap-day-top label{display:flex;align-items:center;gap:8px;font-weight:700;color:#f1ead6;min-width:118px}.ap-day-top label input{width:auto;margin:0}
 .ap-day-sum{font-size:13px;color:#b7c3bb;flex:1;min-width:120px}.ap-day-sum.bad{color:#f0a08f}.ap-day-top button{margin:0;min-height:34px;padding:5px 11px;font-size:13px}
-.ap-tline{display:grid;grid-template-columns:54px minmax(0,1fr) 84px;gap:8px;align-items:center}.ap-tline>span{font-size:13px;color:#b7c3bb}.ap-tline input[type=time]{margin:0;min-width:0;width:100%;padding:9px 8px;font-size:16px}
-.ap-ampm-badge{margin:0;min-height:42px;padding:6px 8px;border-radius:999px;font-weight:800;font-size:15px;letter-spacing:.04em;border:2px solid}
+.ap-tline{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;align-items:center}.ap-tline>span{font-size:13px;color:#b7c3bb}.ap-tline input[type=time]{margin:0;min-width:0;width:100%;padding:8px 6px;font-size:16px}
+.ap-ampm-badge{margin:0;min-height:0;padding:3px 9px;border-radius:999px;font-weight:700;font-size:12px;line-height:1.4;border:1px solid;white-space:nowrap}
 .ap-ampm-badge[data-pm=false]{background:#16303d;border-color:#6fb6d9;color:#bfe6fa}.ap-ampm-badge[data-pm=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}
 .ap-clip[hidden]{display:none}.ap-clip{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px dashed #c6a65a;border-radius:10px;padding:10px;background:#1b1810}.ap-clip button{margin:0;min-height:36px;padding:6px 12px;font-size:14px}
 .ap-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.ap-tabs button{margin:0;min-height:38px;padding:8px 14px}.ap-tabs button[aria-selected=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}.ap-tabs .n{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;border-radius:9px;background:#d4b466;color:#1a1508;font-size:12px;font-weight:700}
