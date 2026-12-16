@@ -49,6 +49,13 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-hours{display:grid;gap:6px}.ap-hours .row{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}.ap-hours input[type=time]{padding:8px 6px;font-size:15px;min-width:0;width:100%}.ap-hours input[type=time]{margin:0}.ap-hours .row.closed input[type=time]{opacity:.35}
 .ap-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.ap-tabs button{margin:0;min-height:38px;padding:8px 14px}.ap-tabs button[aria-selected=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}.ap-tabs .n{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;border-radius:9px;background:#d4b466;color:#1a1508;font-size:12px;font-weight:700}
 .ap-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.ap-grid2 label{display:grid;gap:4px}.ap-grid2 input,.ap-grid2 textarea{margin:0}.ap-empty{color:#b7c3bb;padding:10px 0}.ap-day{margin:14px 0 2px;color:#c9dcc2;font-weight:700}
+.ap-daybtn{display:flex;align-items:center;gap:10px;width:100%;margin:0;min-height:48px;text-align:left;font-size:17px}.ap-daybtn .ap-caret{margin-left:auto;color:#c6a65a}
+.ap-cal{background:#0f1611;color:#f3f4ed;border:1px solid #c6a65a;border-radius:14px;padding:14px;width:min(340px,92vw)}.ap-cal::backdrop{background:rgba(0,0,0,.6)}
+.ap-cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.ap-cal-head button{margin:0;min-height:40px;min-width:44px;padding:6px 12px;font-size:20px}.ap-cal-head strong{font-size:18px}
+.ap-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.ap-cal-wd{font-size:12px;color:#8fa396;padding:4px 0}
+.ap-cal-day{margin:0;padding:0;aspect-ratio:1;min-height:38px;border-radius:50%;background:transparent;border:1px solid transparent;color:#5c6b61;font-size:15px}
+.ap-cal-day.open{color:#f3d98f;border-color:#6d5a2c;background:#1d1a10;cursor:pointer;font-weight:700}.ap-cal-day.open:hover{border-color:#d4b466}.ap-cal-day.sel{background:#d4b466;color:#1a1508;border-color:#d4b466}
+.ap-cal-foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px}.ap-cal-foot button{margin:0}
 .msg-visit-btn{margin:0 0 0 auto;min-height:34px;padding:6px 12px;font-size:13px}
 `;
 
@@ -137,13 +144,18 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     form.append(note, el("p", "2 · Pick a day", "ap-step"));
     if (!days.length) form.append(el("p", "No open times right now. Check back soon or message GAC.", "ap-empty"));
     else {
-      if (!book.day || !days.some((d) => d.day === book.day)) book.day = days[0].day;
-      const dayRow = el("div", null, "ap-chips");
-      for (const d of days) { const b = el("button", d.label, "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(d.day === book.day)); b.onclick = () => { book.day = d.day; book.slot = null; renderBooking(); }; dayRow.append(b); }
-      form.append(dayRow, el("p", "3 · Pick a time (" + (slotsData.slot_minutes || 30) + " minutes)", "ap-step"));
-      const times = el("div", null, "ap-times");
-      for (const s of days.find((d) => d.day === book.day).slots) { const b = el("button", fmtTime(s, tz), "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.slot === s)); b.onclick = () => { book.slot = s; renderBooking(); }; times.append(b); }
+      if (book.day && !days.some((d) => d.day === book.day)) { book.day = null; book.slot = null; }
+      const chosen = days.find((d) => d.day === book.day);
+      const pick = el("button", null, "secondary ap-daybtn"); pick.type = "button"; pick.id = "apDayBtn";
+      pick.append(el("span", "📅", "ap-cal-ico"), el("span", chosen ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(chosen.day + "T12:00:00Z")) : "Choose a day"), el("span", "▾", "ap-caret"));
+      pick.onclick = () => openCalendar(days, book.day, (day) => { book.day = day; book.slot = null; renderBooking(); });
+      form.append(pick, el("p", days.length + " day" + (days.length === 1 ? "" : "s") + " with open times · next: " + days[0].label, "ap-sub"));
+      if (chosen) {
+        form.append(el("p", "3 · Pick a time (" + (slotsData.slot_minutes || 30) + " minutes)", "ap-step"));
+        const times = el("div", null, "ap-times");
+        for (const s of chosen.slots) { const b = el("button", fmtTime(s, tz), "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.slot === s)); b.onclick = () => { book.slot = s; renderBooking(); }; times.append(b); }
       form.append(times);
+      }
     }
     const row = el("div", null, "ap-actions"), send = el("button", book.slot ? "Request " + fmtWhen(book.slot, tz) : "Request this visit"), back = el("button", "Cancel", "secondary");
     send.type = back.type = "button"; send.id = "apSend";
@@ -158,6 +170,41 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     back.onclick = () => { book = null; renderMember(); };
     row.append(send, back); form.append(row, el("p", "You'll see the address and contact details after GAC confirms.", "ap-sub"));
     box.append(form);
+  }
+
+  // Pop-up month calendar: only days with open times can be tapped.
+  function openCalendar(days, selected, onPick) {
+    const open = new Map(days.map((d) => [d.day, d.slots.length]));
+    const first = days[0].day, last = days[days.length - 1].day;
+    let view = (selected || first).slice(0, 7);
+    let dlg = document.getElementById("apCalendar");
+    if (!dlg) { dlg = el("dialog", null, "ap-cal"); dlg.id = "apCalendar"; dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); document.body.append(dlg); }
+    const shift = (ym, n) => { const [y, m] = ym.split("-").map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+    const draw = () => {
+      dlg.replaceChildren();
+      const [y, m] = view.split("-").map(Number), head = el("div", null, "ap-cal-head");
+      const prev = el("button", "‹", "secondary"), next = el("button", "›", "secondary"); prev.type = next.type = "button";
+      prev.setAttribute("aria-label", "Previous month"); next.setAttribute("aria-label", "Next month");
+      const canPrev = view > first.slice(0, 7), canNext = view < last.slice(0, 7);
+      prev.style.visibility = canPrev ? "" : "hidden"; next.style.visibility = canNext ? "" : "hidden";
+      prev.onclick = () => { view = shift(view, -1); draw(); }; next.onclick = () => { view = shift(view, 1); draw(); };
+      head.append(prev, el("strong", new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(Date.UTC(y, m - 1, 1)))), next);
+      const grid = el("div", null, "ap-cal-grid");
+      for (const w of ["S", "M", "T", "W", "T", "F", "S"]) grid.append(el("span", w, "ap-cal-wd"));
+      const startDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      for (let i = 0; i < startDow; i++) grid.append(el("span"));
+      for (let d = 1; d <= count; d++) {
+        const key = view + "-" + String(d).padStart(2, "0"), n = open.get(key), b = el("button", String(d), "ap-cal-day"); b.type = "button";
+        if (n) { b.classList.add("open"); b.title = n + " open time" + (n === 1 ? "" : "s"); b.onclick = () => { dlg.close(); onPick(key); }; }
+        else { b.setAttribute("aria-disabled", "true"); b.tabIndex = -1; }
+        if (key === selected) b.classList.add("sel");
+        grid.append(b);
+      }
+      const foot = el("div", null, "ap-cal-foot"), close = el("button", "Close", "secondary"); close.type = "button"; close.onclick = () => dlg.close();
+      foot.append(el("span", "Gold days have open times", "ap-sub"), close);
+      dlg.append(head, grid, foot);
+    };
+    draw(); if (!dlg.open) dlg.showModal?.() ?? dlg.setAttribute("open", "");
   }
   async function loadMember() { mine = await rpc(client, "gac_my_appointments"); renderMember(); if (book) renderBooking(); }
 
