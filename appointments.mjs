@@ -237,7 +237,14 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
       const chosen = days.find((d) => d.day === book.day);
       const pick = el("button", null, "secondary ap-daybtn"); pick.type = "button"; pick.id = "apDayBtn";
       pick.append(el("span", "📅", "ap-cal-ico"), el("span", chosen ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(chosen.day + "T12:00:00Z")) : "Choose a day"), el("span", "▾", "ap-caret"));
-      pick.onclick = () => openCalendar(days, book.day, (day) => { book.day = day; book.slot = null; renderBooking(); });
+      // Always fetch fresh open times before showing the calendar, so newly blocked or booked days never appear.
+      pick.onclick = () => action(async () => {
+        slotsData = await rpc(client, "gac_appointment_slots");
+        const fresh = groupSlots(slotsData.slots, slotsData.timezone);
+        if (!fresh.length) { renderBooking(); throw Error("No open times right now. Check back soon or message GAC."); }
+        if (book.day && !fresh.some((d) => d.day === book.day)) { book.day = null; book.slot = null; renderBooking(); }
+        openCalendar(fresh, book.day, (day) => { book.day = day; book.slot = null; renderBooking(); });
+      });
       form.append(pick, el("p", days.length + " day" + (days.length === 1 ? "" : "s") + " with open times · next: " + days[0].label, "ap-sub"));
       if (chosen) {
         form.append(el("p", "3 · Pick a time (" + (slotsData.slot_minutes || 30) + " minutes)", "ap-step"));
@@ -295,6 +302,7 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     };
     draw(); if (!dlg.open) dlg.showModal?.() ?? dlg.setAttribute("open", "");
   }
+  async function refreshBookingSlots() { if (!book) return; slotsData = await rpc(client, "gac_appointment_slots").catch(() => slotsData); renderBooking(); }
   async function loadMember() { mine = await rpc(client, "gac_my_appointments"); renderMember(); if (book) renderBooking(); }
 
   // ---------------- Owner ----------------
@@ -394,14 +402,14 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
       for (const i of form.querySelectorAll("[data-key]")) p[i.dataset.key] = i.type === "number" ? Number(i.value) : i.value.trim();
       p.weekly = hours.value();
       for (const [d, r] of Object.entries(p.weekly)) if (r.length && r[0][0] >= r[0][1]) throw Error(DAYS.find(([k]) => k === d)[1] + ": closing time must be after opening time.");
-      await rpc(client, "gac_owner_save_appointment_settings", { p }); status("Appointment settings saved."); await loadOwner(); await loadMember().catch(() => {});
+      await rpc(client, "gac_owner_save_appointment_settings", { p }); status("Appointment settings saved."); await loadOwner(); await loadMember().catch(() => {}); await refreshBookingSlots();
     });
     form.append(save, el("p", "Days off", "ap-step"));
     const offRow = el("div", null, "ap-actions"), offDay = el("input"), offNote = el("input"), add = el("button", "Block day", "secondary");
     offDay.type = "date"; offNote.placeholder = "Note (optional)"; offDay.style.margin = offNote.style.margin = "0"; add.type = "button";
-    add.onclick = () => action(async () => { if (!offDay.value) throw Error("Pick a date"); await rpc(client, "gac_owner_set_blackout", { p_day: offDay.value, p_note: offNote.value, p_blocked: true }); await loadOwner(); });
+    add.onclick = () => action(async () => { if (!offDay.value) throw Error("Pick a date"); await rpc(client, "gac_owner_set_blackout", { p_day: offDay.value, p_note: offNote.value, p_blocked: true }); await loadOwner(); await refreshBookingSlots(); });
     offRow.append(offDay, offNote, add); form.append(offRow);
-    for (const b of s.blackouts || []) { const r = el("div", null, "ap-actions"); const x = el("button", "Remove", "secondary"); x.type = "button"; x.onclick = () => action(async () => { await rpc(client, "gac_owner_set_blackout", { p_day: b.day, p_note: "", p_blocked: false }); await loadOwner(); }); r.append(el("span", b.day + (b.note ? " · " + b.note : ""), "ap-sub"), x); form.append(r); }
+    for (const b of s.blackouts || []) { const r = el("div", null, "ap-actions"); const x = el("button", "Remove", "secondary"); x.type = "button"; x.onclick = () => action(async () => { await rpc(client, "gac_owner_set_blackout", { p_day: b.day, p_note: "", p_blocked: false }); await loadOwner(); await refreshBookingSlots(); }); r.append(el("span", b.day + (b.note ? " · " + b.note : ""), "ap-sub"), x); form.append(r); }
     return form;
   }
 
