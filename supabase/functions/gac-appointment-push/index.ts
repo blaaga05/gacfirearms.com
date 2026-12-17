@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 // Sends queued appointment push alerts (owner: new request / member cancel; member: confirmed, declined,
-// moved, invite and reminders). Called each minute by pg_cron only when something is due.
+// moved, invite and reminders) plus owner payment-request alerts (paid / needs review). Called each minute by pg_cron only when something is due.
 const SITE_ORIGIN = "https://gacfirearms.com";
 const ONESIGNAL_APP_ID = "ea15f827-d569-4965-91b9-dec69c6de251";
 
@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
           target_channel: "push",
           headings: { en: String(row.title).slice(0, 80) },
           contents: { en: String(row.body).slice(0, 300) },
-          url: SITE_ORIGIN + "/account.html#appointments",
+          url: SITE_ORIGIN + (typeof row.url === "string" && /^\/[A-Za-z0-9._\-\/?#=&]*$/.test(row.url) ? row.url : "/account.html#appointments"),
         }),
         signal: AbortSignal.timeout(20000),
       });

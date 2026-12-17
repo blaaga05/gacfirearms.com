@@ -68,6 +68,7 @@ export function mountPaymentsArea({ client, card, workspace, requestPanel, contr
     current = name;
     for (const [k, p] of Object.entries(panes)) p.hidden = k !== name;
     for (const [k, b] of buttons) b.setAttribute("aria-selected", String(k === name));
+    if (owner && name === "request") { client.rpc("gac_owner_mark_payment_requests_seen").then(() => loadTodo()).catch(() => {}); }
     if (owner) action(name === "activity" ? loadActivity : name === "todo" ? loadTodo : async () => {});
   }
   for (const [k, label] of TABS) { const b = el("button", label); b.type = "button"; b.setAttribute("role", "tab"); if (k === "todo") b.append(badge); b.onclick = () => select(k); buttons.set(k, b); bar.append(b); }
@@ -79,14 +80,16 @@ export function mountPaymentsArea({ client, card, workspace, requestPanel, contr
     if (!owner) return;
     const v = epoch;
     const safe = (q) => read(q).catch(() => []);
-    const [reviews, protectedRows, requests, refunds, releases] = await Promise.all([
+    const [reviews, protectedRows, requests, refunds, releases, requestUpdates] = await Promise.all([
       safe(client.rpc("gac_owner_payment_review_details")), safe(client.rpc("gac_owner_payment_allocations")), safe(client.rpc("gac_owner_payment_requests")),
-      safe(client.rpc("gac_owner_refund_requests")), safe(client.rpc("gac_owner_refund_release_details"))]);
+      safe(client.rpc("gac_owner_refund_requests")), safe(client.rpc("gac_owner_refund_release_details")), safe(client.rpc("gac_owner_payment_request_updates"))]);
     if (v !== epoch || !owner) return;
     const reqReview = (requests || []).filter((r) => r.status === "review");
     const refundWaiting = (refunds || []).filter((r) => r.status === "waiting_settlement" || r.status === "failed");
     const releaseNeeded = (releases || []).filter((r) => r.can_release && (r.refund_credit_cents - r.released_credit_cents) >= r.unit_cents && (r.numbers || []).some((n) => !(r.released_numbers || []).includes(n)));
+    const unseen = Math.max(0, Number(requestUpdates) || 0);
     const items = [
+      [unseen, (n) => n === 1 ? "1 payment request was paid or updated" : n + " payment requests were paid or updated", "View", "request"],
       [reqReview.length, reqReview.length === 1 ? "1 payment request needs review" : reqReview.length + " payment requests need review", "Open", "request"],
       [refundWaiting.filter((r) => r.status === "failed").length, (n) => n === 1 ? "1 refund didn't go through" : n + " refunds didn't go through", "Open", "refunds"],
       [refundWaiting.filter((r) => r.status === "waiting_settlement").length, (n) => (n === 1 ? "1 partial refund is" : n + " partial refunds are") + " waiting for the charge to settle. It goes out automatically.", "View", "refunds"],
