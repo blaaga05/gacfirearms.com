@@ -2,26 +2,31 @@
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const fmtDate = (v) => new Date(v).toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const fmtDay = (v) => new Date(v).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-const STYLE = `.rh-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}.rh-bar select,.rh-bar input[type=search]{min-height:40px;flex:1 1 180px;max-width:100%}.rh-bar label{display:flex;align-items:center;gap:6px;margin:0;font-size:14px}.rh-group{border:1px solid #2c3a31;border-radius:8px;background:#0f1411;margin:0 0 14px;padding:12px 14px}.rh-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 8px}.rh-head h3{margin:0;font-size:18px;color:#e8d29a}.rh-tag{font-size:12px;padding:1px 8px;border:1px solid #6b5a30;border-radius:999px;color:#e8d29a}.rh-meta{font-size:13px;color:#aab3ad}.rh-row{padding:9px 0;border-top:1px solid #1f2a23}.rh-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.rh-win{font-weight:700;color:#e8d29a;overflow-wrap:anywhere}.rh-when{font-size:13px;color:#aab3ad}.rh-who{font-size:14px;margin-top:2px;overflow-wrap:anywhere}.rh-who a{text-decoration:underline;color:#b7c8a8}.rh-more{margin-top:6px;min-height:36px}`;
+const STYLE = `.rh-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}.rh-bar select,.rh-bar input[type=search]{min-height:40px;flex:1 1 180px;max-width:100%}.rh-bar label{flex:0 0 auto}.rh-bar label{display:flex;align-items:center;gap:6px;margin:0;font-size:14px}.rh-group{border:1px solid #2c3a31;border-radius:8px;background:#0f1411;margin:0 0 14px;padding:12px 14px}.rh-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 8px}.rh-head h3{margin:0;font-size:18px;color:#e8d29a}.rh-tag{font-size:12px;padding:1px 8px;border:1px solid #6b5a30;border-radius:999px;color:#e8d29a}.rh-meta{font-size:13px;color:#aab3ad}.rh-row{padding:9px 0;border-top:1px solid #1f2a23}.rh-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.rh-win{font-weight:700;color:#e8d29a;overflow-wrap:anywhere}.rh-when{font-size:13px;color:#aab3ad}.rh-who{font-size:14px;margin-top:2px;overflow-wrap:anywhere}.rh-who a{text-decoration:underline;color:#b7c8a8}.rh-more{margin-top:6px;min-height:36px}`;
 export function renderRecognitionHistory(mount, records) {
   mount.replaceChildren();
   if (!document.getElementById('rhStyle')) { const s = el('style', STYLE); s.id = 'rhStyle'; document.head.append(s); }
   if (!records.length) { mount.append(el('p', 'No recognition records yet.')); return; }
   const groupOf = (r) => r.gac_collections?.callsign || 'Other';
   const isTest = (r) => !!r.gac_collections?.is_test;
+  const isMini = (r) => /(^|[^a-z0-9])mini([^a-z0-9]|$)/i.test(groupOf(r));
   const names = [...new Set(records.map(groupOf))];
-  const state = { group: '', q: '', hideTest: false, open: new Set() };
+  const state = { group: '', q: '', hideTest: false, minis: '', open: new Set() };
   const bar = el('div', undefined, 'rh-bar');
   const sel = el('select'); sel.setAttribute('aria-label', 'Group');
   sel.append(new Option('All groups', '')); for (const n of names) sel.append(new Option(n, n));
   const search = el('input'); search.type = 'search'; search.placeholder = 'Search callsign, name or email'; search.setAttribute('aria-label', 'Search recognitions');
   const hideLabel = el('label'); const hide = el('input'); hide.type = 'checkbox'; hideLabel.append(hide, document.createTextNode('Hide test groups'));
-  bar.append(sel, search, hideLabel);
+  const kind = el('select'); kind.setAttribute('aria-label', 'Minis');
+  kind.append(new Option('Minis and full groups', ''), new Option('Full groups only', 'hide'), new Option('Minis only', 'only'));
+  bar.append(sel, kind, search, hideLabel);
   const list = el('div');
   mount.append(bar, list);
   const matches = (r) => {
     if (state.group && groupOf(r) !== state.group) return false;
     if (state.hideTest && isTest(r)) return false;
+    if (state.minis === 'hide' && isMini(r)) return false;
+    if (state.minis === 'only' && !isMini(r)) return false;
     if (!state.q) return true;
     const p = r.gac_profiles || {};
     return [r.selected_callsign, p.full_name, p.contact_email, p.phone, groupOf(r)].join(' ').toLowerCase().includes(state.q);
@@ -48,6 +53,7 @@ export function renderRecognitionHistory(mount, records) {
       const card = el('section', undefined, 'rh-group');
       const head = el('div', undefined, 'rh-head'); head.append(el('h3', name));
       if (rows.some(isTest)) head.append(el('span', 'TEST', 'rh-tag'));
+      if (rows.some(isMini)) head.append(el('span', 'MINI', 'rh-tag'));
       head.append(el('span', rows.length + (rows.length === 1 ? ' recognition' : ' recognitions') + ' · last on ' + fmtDay(rows[0].selected_at), 'rh-meta'));
       card.append(head);
       const expanded = state.open.has(name), shown = expanded ? rows : rows.slice(0, 5);
@@ -61,6 +67,7 @@ export function renderRecognitionHistory(mount, records) {
     }
   };
   sel.onchange = () => { state.group = sel.value; render(); };
+  kind.onchange = () => { state.minis = kind.value; render(); };
   search.oninput = () => { state.q = search.value.trim().toLowerCase(); render(); };
   hide.onchange = () => { state.hideTest = hide.checked; render(); };
   render();
