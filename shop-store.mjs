@@ -156,7 +156,14 @@ function card(i){
   const pr=make("div",i.cents===null?"Price coming soon":money(i.cents));pr.className="price";
   if(i.kind==="firearm"&&i.regular&&i.cents<i.regular){const was=make("s",money(i.regular));was.className="price-was";pr.append(" ",was);const tag=make("span","On sale");tag.className="sale-tag";c.append(tag)}
   c.append(pr);
-  if(i.desc)c.append(make("p",i.desc));
+  if(i.desc){
+    // Quick view: the description shows 3 lines, with See more / See less when it runs longer.
+    const d=make("p",i.desc);d.className="card-desc";
+    const t=make("button","See more");t.type="button";t.className="link-btn desc-toggle";t.setAttribute("aria-expanded","false");t.hidden=true;
+    t.onclick=()=>{const open=d.classList.toggle("open");t.textContent=open?"See less":"See more";t.setAttribute("aria-expanded",String(open))};
+    c.append(d,t);
+    requestAnimationFrame(()=>{if(d.scrollHeight>d.clientHeight+2)t.hidden=false});
+  }
   if(detail){const more=make("a","View details");more.href=detail;more.className="link-btn card-more";c.append(more)}
   if(i.kind==="firearm"){
     const b=make("button","Add to cart");b.type="button";b.setAttribute("aria-label","Add "+i.name+" to cart");
