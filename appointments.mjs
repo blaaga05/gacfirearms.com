@@ -303,7 +303,7 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     draw(); if (!dlg.open) dlg.showModal?.() ?? dlg.setAttribute("open", "");
   }
   async function refreshBookingSlots() { if (!book) return; slotsData = await rpc(client, "gac_appointment_slots").catch(() => slotsData); renderBooking(); }
-  async function loadMember() { mine = await rpc(client, "gac_my_appointments"); renderMember(); if (book) renderBooking(); }
+  async function loadMember() { mine = await rpc(client, "gac_my_appointments"); renderMember(); if (book) renderBooking(); if (!owner) { renderBanner(); startBannerClock(); } }
 
   // ---------------- Owner ----------------
   const op = addAdmin("appointments", "Appointments", '<div class="card"><h2>Appointments</h2><p class="small">Members request a time; you confirm each one. They only see your address and contact details after you confirm.</p><div class="ap-tabs" role="tablist" id="apoTabs"></div><div id="apoBody"></div></div>');
@@ -418,6 +418,7 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
   function renderBanner() {
     if (!bannerHost) return;
     if (!bannerEl) { bannerEl = el("section", null, "ap-banner"); bannerEl.id = "ownerVisitBanner"; bannerEl.setAttribute("aria-live", "polite"); bannerHost.prepend(bannerEl); }
+    if (!owner) { renderMemberBanner(); return; }
     const { soon, waiting } = upcomingForBanner(ownerList), tz = settings?.timezone || "America/New_York";
     bannerEl.hidden = !owner || (!soon.length && !waiting); bannerEl.replaceChildren(); if (bannerEl.hidden) return;
     const head = el("div", null, "ap-banner-head");
@@ -435,7 +436,24 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     go.onclick = () => { ownerTab = waiting ? "requests" : "upcoming"; renderOwner(); openOwner(); };
     row.append(go); bannerEl.append(row);
   }
-  function startBannerClock() { if (bannerTimer) return; bannerTimer = setInterval(() => { if (!owner) return; renderBanner(); if (Date.now() % (5 * 60000) < 60000) loadOwner().catch(() => {}); }, 60000); }
+  // Member version: only their own confirmed visit(s) in the next 7 days, with a countdown.
+  function renderMemberBanner() {
+    const soon = upcomingForBanner(mine?.appointments).soon, tz = mine?.timezone || "America/New_York";
+    bannerEl.hidden = owner || !signedIn || !soon.length; bannerEl.replaceChildren(); if (bannerEl.hidden) return;
+    const head = el("div", null, "ap-banner-head");
+    head.append(el("span", null, "ap-dot"), el("strong", soon.length === 1 ? "Your upcoming visit" : soon.length + " upcoming visits"));
+    bannerEl.append(head);
+    for (const a of soon.slice(0, 2)) {
+      const cd = countdown(a.starts_at), row = el("div", null, "ap-brow" + (cd && !/hr/.test(cd) ? " now" : ""));
+      const line = el("div", null, "ap-bline"); line.append(el("span", relativeDay(a.starts_at, tz) + " · " + fmtTime(a.starts_at, tz), "ap-btime")); if (cd) line.append(el("span", cd, "ap-bcount"));
+      row.append(line, el("span", "Visit to GAC · " + reasonLabel(a.reason), "ap-bwho"), el("span", "Address, directions and what to bring are in Appointments.", "ap-bsub"));
+      bannerEl.append(row);
+    }
+    const row = el("div", null, "ap-actions"), go = el("button", soon.length === 1 ? "Open my visit" : "Open my visits"); go.type = "button";
+    go.onclick = () => { showMember(); setTimeout(() => $m("apUpcoming")?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 120); };
+    row.append(go); bannerEl.append(row);
+  }
+  function startBannerClock() { if (bannerTimer) return; bannerTimer = setInterval(() => { if (!signedIn) return; renderBanner(); if (Date.now() % (5 * 60000) < 60000) (owner ? loadOwner() : loadMember()).catch(() => {}); }, 60000); }
   async function loadOwner() {
     [settings, ownerList] = await Promise.all([rpc(client, "gac_owner_appointment_settings"), rpc(client, "gac_owner_appointments")]);
     onOwnerCount(ownerList.filter((a) => a.status === "requested").length);
