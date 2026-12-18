@@ -2,6 +2,14 @@
 // spotlights each part of the member area, and ends at How It Works. Anyone can replay it from How It Works.
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 
+const isIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const fromHomeScreen = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const iphoneSetup = () => isIphone() && !fromHomeScreen();
+function notifyText(shown) {
+  if (iphoneSetup()) return "On iPhone, GAC alerts only work from the GAC icon on your Home Screen (iOS 16.4 or later):\n1. In Safari, tap Share → Add to Home Screen.\n2. Open GAC from the new Home Screen icon and sign in.\n3. Tap Turn on notifications and choose Allow.";
+  if (!shown) return ("Notification" in window && Notification.permission === "granted") ? "Notifications are already on for this device. You'll get alerts for messages, recognitions, payment requests and visits." : "This browser can't receive GAC alerts. Sign in on your phone to turn them on there.";
+  return "Get alerts for messages, recognitions, payment requests and visits. Tap Turn on notifications and choose Allow when your phone asks.";
+}
 export const TOUR_STEPS = [
   { title: "Welcome to GAC", body: "Here's a quick look around your member area. It takes about a minute." },
   { panel: "collection", title: "Current collection", body: "Browse the open callsign group, pick your numbers and check out. Use the group picker at the top to switch groups." },
@@ -12,8 +20,8 @@ export const TOUR_STEPS = [
   { panel: "mine", title: "Digital logos", body: "Every digital logo you buy is saved here to view and download." },
   { panel: "awards", title: "My recognition", body: "When one of your numbers is recognized, it's saved here with your phone wallpaper." },
   { panel: "profile", title: "My profile", body: "Keep your name and contact info up to date." },
-  { target: "#enablePushFromToolbar", title: "Notifications", body: "Turn these on to get alerts for messages, recognitions and visits." },
-  { panel: "guide", title: "How It Works", body: "The full rundown of collections, numbers and the recognition wheel.", last: true },
+  { panel: "guide", title: "How It Works", body: "The full rundown of collections, numbers and the recognition wheel. Open it anytime from this tab." },
+  { target: "#enablePushFromToolbar", title: "Turn on notifications", always: true, notify: true, body: (shown) => notifyText(shown) },
 ];
 
 const STYLE = `.tour-ring{position:fixed;z-index:10001;border:2px solid #f3d98f;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.68);pointer-events:none;transition:all .25s ease}
@@ -21,7 +29,7 @@ const STYLE = `.tour-ring{position:fixed;z-index:10001;border:2px solid #f3d98f;
 .tour-block{position:fixed;inset:0;z-index:10000}
 .tour-card{position:fixed;z-index:10002;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(440px,calc(100vw - 24px));box-sizing:border-box;background:#0f1611;color:#f3f4ed;border:1px solid #c6a65a;border-radius:16px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .tour-card.center{bottom:auto;top:50%;transform:translate(-50%,-50%)}
-.tour-step{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#c6a65a}.tour-card h3{margin:6px 0 6px;font-size:20px}.tour-card p{margin:0 0 14px;color:#d5ddd6;line-height:1.45}
+.tour-step{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#c6a65a}.tour-card h3{margin:6px 0 6px;font-size:20px}.tour-card p{margin:0 0 14px;color:#d5ddd6;line-height:1.45;white-space:pre-line}
 .tour-dots{display:flex;gap:5px;margin:0 0 14px}.tour-dots span{width:7px;height:7px;border-radius:50%;background:#3a4a3f}.tour-dots span.on{background:#f3d98f}
 .tour-btns{display:flex;gap:8px;align-items:center}.tour-btns button{margin:0;min-height:42px;padding:8px 16px}.tour-btns .tour-skip{margin-right:auto;background:transparent;border:0;color:#9fb0a5;padding:8px 4px}
 .tour-replay{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px dashed #c6a65a;border-radius:12px;padding:12px 14px;margin:0 0 14px}.tour-replay button{margin:0}`;
@@ -36,7 +44,7 @@ export function mountMemberTour({ client, nav, primaryNav, show, guidePanel }) {
   function place() {
     if (!running) return;
     const t = targetOf(steps[i]);
-    if (!t) { ring.classList.add("none"); card.classList.add("center"); return; }
+    if (!visible(t)) { ring.classList.add("none"); card.classList.add("center"); return; }
     const r = t.getBoundingClientRect(), pad = 6;
     ring.classList.remove("none"); card.classList.remove("center");
     Object.assign(ring.style, { top: r.top - pad + "px", left: r.left - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
@@ -46,17 +54,19 @@ export function mountMemberTour({ client, nav, primaryNav, show, guidePanel }) {
   }
   function render() {
     const s = steps[i], t = targetOf(s);
-    if (t) { t.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); if (t.getBoundingClientRect().top < 0 || t.getBoundingClientRect().top > window.innerHeight) window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (visible(t)) { t.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); if (t.getBoundingClientRect().top < 0 || t.getBoundingClientRect().top > window.innerHeight) window.scrollTo({ top: 0, behavior: "smooth" }); }
     card.replaceChildren();
-    card.append(el("div", i ? "Step " + i + " of " + (steps.length - 1) : "Quick tour", "tour-step"), el("h3", i ? s.title : "Welcome to GAC" + (user?.callsign ? ", " + user.callsign : "")), el("p", s.body));
+    card.append(el("div", i ? "Step " + i + " of " + (steps.length - 1) : "Quick tour", "tour-step"), el("h3", i ? s.title : "Welcome to GAC" + (user?.callsign ? ", " + user.callsign : "")), el("p", typeof s.body === "function" ? s.body(visible(t)) : s.body));
     const dots = el("div", null, "tour-dots"); steps.forEach((_, k) => dots.append(el("span", null, k === i ? "on" : ""))); card.append(dots);
     const row = el("div", null, "tour-btns");
-    const skip = el("button", s.last ? "" : "Skip tour", "tour-skip"); skip.type = "button"; skip.onclick = () => finish();
+    const lastStep = i === steps.length - 1;
+    const skip = el("button", lastStep ? "" : "Skip tour", "tour-skip"); skip.type = "button"; skip.onclick = () => finish();
     row.append(skip);
     if (i > 0) { const back = el("button", "Back", "secondary"); back.type = "button"; back.onclick = () => { i--; render(); }; row.append(back); }
-    if (s.last) {
-      const open = el("button", "Open How It Works"); open.type = "button"; open.onclick = () => { finish(); show("guide"); window.scrollTo({ top: 0, behavior: "smooth" }); };
-      row.append(open);
+    if (lastStep) {
+      const showBtn = s.notify && visible(t) && !iphoneSetup();
+      const done = el("button", "Done", showBtn ? "secondary" : ""); done.type = "button"; done.onclick = () => finish(); row.append(done);
+      if (showBtn) { const on = el("button", "Turn on notifications"); on.type = "button"; on.onclick = () => { finish(); t.click(); }; row.append(on); }
     } else {
       const next = el("button", i ? "Next" : "Start tour"); next.type = "button"; next.onclick = () => { i++; render(); }; row.append(next);
     }
@@ -66,7 +76,7 @@ export function mountMemberTour({ client, nav, primaryNav, show, guidePanel }) {
   function start(profile) {
     if (running) return;
     user = profile || user;
-    steps = TOUR_STEPS.filter((s, k) => k === 0 || visible(targetOf(s)));
+    steps = TOUR_STEPS.filter((s, k) => k === 0 || s.always || visible(targetOf(s)));
     if (steps.length < 2) return;
     running = true; i = 0;
     block = el("div", null, "tour-block"); ring = el("div", null, "tour-ring none"); card = el("div", null, "tour-card center");
