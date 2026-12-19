@@ -6,9 +6,9 @@ const isIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigato
 const fromHomeScreen = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 const iphoneSetup = () => isIphone() && !fromHomeScreen();
 function notifyText(shown) {
-  if (iphoneSetup()) return "On iPhone, GAC alerts only work from the GAC icon on your Home Screen (iOS 16.4 or later):\n1. In Safari, tap Share → Add to Home Screen.\n2. Open GAC from the new Home Screen icon and sign in.\n3. Tap Turn on notifications and choose Allow.";
-  if (!shown) return ("Notification" in window && Notification.permission === "granted") ? "Notifications are already on for this device. You'll get alerts for messages, recognitions, payment requests and visits." : "This browser can't receive GAC alerts. Sign in on your phone to turn them on there.";
-  return "Get alerts for messages, recognitions, payment requests and visits. Tap Turn on notifications and choose Allow when your phone asks.";
+  if (iphoneSetup()) return "Never miss a new group — be the first to know. On iPhone, GAC alerts only work from the GAC icon on your Home Screen (iOS 16.4 or later):\n1. In Safari, tap Share → Add to Home Screen.\n2. Open GAC from the new Home Screen icon and sign in.\n3. Tap Turn on notifications and choose Allow.";
+  if (!shown) return ("Notification" in window && Notification.permission === "granted") ? "Never miss a new group — be the first to know. Notifications are already on for this device. You'll get alerts for new groups, messages, recognitions, payment requests and visits." : "This browser can't receive GAC alerts. Sign in on your phone to turn them on there.";
+  return "Never miss a new group — be the first to know. Get alerts for new groups, messages, recognitions, payment requests and visits. Tap Turn on notifications and choose Allow when your phone asks.";
 }
 export const TOUR_STEPS = [
   { title: "Welcome to GAC", body: "Here's a quick look around your member area. It takes about a minute." },
