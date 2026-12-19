@@ -12,7 +12,7 @@ function notifyText(shown) {
 }
 export const TOUR_STEPS = [
   { title: "Welcome to GAC", body: "Here's a quick look around your member area. It takes about a minute." },
-  { panel: "collection", title: "Current collection", body: "Browse the open callsign group, pick your numbers and check out. Use the group picker at the top to switch groups." },
+  { panel: "collection", title: "Current collection", body: "Browse the open callsign group, pick your numbers and check out. When more than one group is open, the group picker at the top shows a gold \"groups\" count (for example, 3 groups). Tap the picker to switch, and always check the group name before you pick numbers." },
   { panel: "live", title: "Recognition wheel", body: "Watch the live recognition spin. Your numbers are highlighted, and you'll get an alert if one is recognized." },
   { panel: "messages", title: "Messages", body: "Your private chat with GAC. Ask questions anytime." },
   { panel: "orders", title: "My orders", body: "Your purchases, payment requests and order updates." },
