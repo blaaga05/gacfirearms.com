@@ -177,12 +177,12 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
         }
       }).catch(() => grid.append(el("p", "Couldn't load numbers. Refresh to try again.", "small")));
     }
-    if (r.number_mode !== "none") {
+    if (r.number_mode !== "none" && !free) {
       const label = el("label", null, "check"); ackBox = el("input"); ackBox.type = "checkbox"; label.append(ackBox, el("span", ackText || "I understand that I am purchasing a digital logo associated with a GAC callsign group."));
       ackBox.onchange = ready; wrap.append(label);
     }
     const ack = ackText || "I understand that I am purchasing a digital logo associated with a GAC callsign group.";
-    b.onclick = () => free ? claim(r, b, [...chosen].sort((a, x) => a - x), ack) : pay(r, b, [...chosen].sort((a, x) => a - x), ack);
+    b.onclick = () => free ? claim(r, b, [...chosen].sort((a, x) => a - x), null) : pay(r, b, [...chosen].sort((a, x) => a - x), ack);
     wrap.append(b); ready(); row.append(wrap);
   }
 
