@@ -8,3 +8,8 @@ test('tour covers every member tab, then How It Works, then ends on Turn on noti
   assert.equal(TOUR_STEPS.at(-1).notify, true);
   assert.equal(TOUR_STEPS.filter((s) => s.notify).length, 1);
 });
+test('Current collection tab comes first, then the group picker', () => {
+  const k = TOUR_STEPS.findIndex((s) => s.panel === 'collection');
+  assert.equal(TOUR_STEPS[k + 1].target, '#collectionPickButton');
+  assert.equal(TOUR_STEPS[k + 1].panel, undefined);
+});
