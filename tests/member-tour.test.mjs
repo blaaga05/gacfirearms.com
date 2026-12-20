@@ -12,4 +12,5 @@ test('Current collection tab comes first, then the group picker', () => {
   const k = TOUR_STEPS.findIndex((s) => s.panel === 'collection');
   assert.equal(TOUR_STEPS[k + 1].target, '#collectionPickButton');
   assert.equal(TOUR_STEPS[k + 1].panel, undefined);
+  assert.equal(TOUR_STEPS[k + 2].target, '#collectionDetailsLink');
 });
