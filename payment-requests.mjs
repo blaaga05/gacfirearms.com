@@ -18,7 +18,7 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
   let owner = false, members = [], picked = new Set(), groupPrice = 0, amountTouched = false;
 
   // ---------- Owner panel ----------
-  const panel = addAdmin("paymentRequests", "Charge a member", '<div class="card"><h2>Charge a member</h2><p>Send a member a request for a custom amount. They pay from <strong>My orders</strong> on Authorize.net\'s secure page, and it shows paid here automatically.</p><form id="prForm" class="pr-form"><label for="prSearch">Find a member</label><input id="prSearch" type="search" placeholder="Type a callsign or name" autocomplete="off"><label for="prMember">Member</label><select id="prMember" required></select><label for="prMode">Numbers</label><select id="prMode"><option value="none">No numbers · just a payment</option><option value="owner">Include numbers · I pick them</option><option value="member">Include numbers · member picks</option><option value="free">Free pick · member picks, no charge</option></select><div id="prNumbers" class="pr-numbers" hidden><label for="prGroup">Callsign group</label><select id="prGroup"></select><div id="prPickWrap"><p class="small" id="prPickHelp">Tap the open numbers to include. They\'re reserved for this member until they pay or you cancel.</p><div id="prGrid" class="pr-grid"></div></div><div id="prCountWrap" hidden><label for="prCount">How many numbers the member picks</label><input id="prCount" type="number" min="1" max="50" step="1" value="1"><p class="small">The member chooses from the open numbers when they pay. Their picks are held while they pay.</p></div></div><div id="prAmountWrap" class="pr-form"><label for="prAmount">Amount ($)</label><input id="prAmount" type="number" min="1" max="25000" step="0.01" inputmode="decimal" required><p id="prAmountHint" class="small" hidden></p></div><p id="prFreeHint" class="small" hidden>No charge. The member picks from the open numbers and taps Claim numbers. They\'re assigned right away as complimentary, even while the group is paused.</p><label for="prDescription">What it\'s for (the member sees this)</label><input id="prDescription" maxlength="200" required placeholder="e.g. Custom logo work"><label class="check"><input id="prPush" type="checkbox" checked><span>Send the member a push notification</span></label><button>Send payment request</button></form><p id="prStatus" class="small" role="status" aria-live="polite"></p></div><div class="card"><div class="co-top"><h2>Payment requests</h2><button id="prRefresh" type="button" class="co-refresh">↻ Refresh</button></div><div id="prOpen"></div><details class="pr-history"><summary id="prHistorySummary">Paid &amp; cancelled</summary><div id="prDone"></div></details></div>');
+  const panel = addAdmin("paymentRequests", "Charge a member", '<div class="card"><h2>Charge a member</h2><p>Send a member a request for a custom amount. They pay from <strong>My orders</strong> on Authorize.net\'s secure page, and it shows paid here automatically.</p><form id="prForm" class="pr-form"><label for="prSearch">Find a member</label><input id="prSearch" type="search" placeholder="Type a callsign or name" autocomplete="off"><label for="prMember">Member</label><select id="prMember" required></select><label for="prMode">Numbers</label><select id="prMode"><option value="none">No numbers · just a payment</option><option value="owner">Include numbers · I pick them</option><option value="member">Include numbers · member picks</option></select><div id="prNumbers" class="pr-numbers" hidden><label for="prGroup">Callsign group</label><select id="prGroup"></select><div id="prPickWrap"><p class="small" id="prPickHelp">Tap the open numbers to include. They\'re reserved for this member until they pay or you cancel.</p><div id="prGrid" class="pr-grid"></div></div><div id="prCountWrap" hidden><label for="prCount">How many numbers the member picks</label><input id="prCount" type="number" min="1" max="50" step="1" value="1"><p class="small">The member chooses from the open numbers when they pay. Their picks are held while they pay.</p></div></div><div id="prAmountWrap" class="pr-form"><label for="prAmount">Amount ($)</label><input id="prAmount" type="number" min="1" max="25000" step="0.01" inputmode="decimal" required><p id="prAmountHint" class="small" hidden></p></div><p id="prFreeHint" class="small" hidden>No charge. The member picks from the open numbers and taps Claim numbers. They\'re assigned right away as complimentary, even while the group is paused.</p><label for="prDescription">What it\'s for (the member sees this)</label><input id="prDescription" maxlength="200" required placeholder="e.g. Custom logo work"><label class="check"><input id="prPush" type="checkbox" checked><span>Send the member a push notification</span></label><button>Send payment request</button></form><p id="prStatus" class="small" role="status" aria-live="polite"></p></div><div class="card"><div class="co-top"><h2>Payment requests</h2><button id="prRefresh" type="button" class="co-refresh">↻ Refresh</button></div><div id="prOpen"></div><details class="pr-history"><summary id="prHistorySummary">Paid &amp; cancelled</summary><div id="prDone"></div></details></div>');
   const $ = (id) => panel.querySelector("#" + id);
 
   function renderMembers() {
@@ -70,7 +70,8 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
 
   async function loadOwner() {
     if (!owner) return;
-    const rows = await read(client.rpc("gac_owner_payment_requests"));
+    // Free picks ($0) live under Number holds → Assign numbers.
+    const rows = (await read(client.rpc("gac_owner_payment_requests"))).filter((r) => Number(r.amount_cents) !== 0);
     const open = rows.filter((r) => r.status === "open" || r.status === "review"), done = rows.filter((r) => !open.includes(r));
     $("prOpen").replaceChildren(); $("prDone").replaceChildren();
     if (!open.length) $("prOpen").append(el("p", "No open payment requests.", "small"));
@@ -128,7 +129,7 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
 
   // ---------- Member card (top of My orders) ----------
   const card = el("div", null, "card pr-member-card"); card.hidden = true;
-  card.append(el("h2", "Payment requests"));
+  const cardTitle = el("h2", "Payment requests"); card.append(cardTitle);
   const list = el("div"); card.append(list);
   const note = el("p", "", "small"); note.setAttribute("role", "status"); card.append(note);
   memberMount?.prepend(card);
@@ -190,6 +191,8 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
     const open = rows.filter((r) => r.status === "open");
     const recent = rows.filter((r) => r.status !== "open").slice(0, 5);
     list.replaceChildren(); card.hidden = !open.length && !recent.length;
+    const shown = [...open, ...recent], allFree = shown.length && shown.every((r) => Number(r.amount_cents) === 0), anyFree = shown.some((r) => Number(r.amount_cents) === 0);
+    cardTitle.textContent = allFree ? "Free picks" : anyFree ? "Requests from GAC" : "Payment requests";
     for (const r of [...open, ...recent]) {
       const row = el("div", null, "pr-row"), main = el("div", null, "pr-main");
       main.append(el("strong", r.description));
