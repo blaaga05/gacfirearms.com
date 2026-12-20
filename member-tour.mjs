@@ -14,6 +14,7 @@ export const TOUR_STEPS = [
   { title: "Welcome to GAC", body: "Here's a quick look around your member area. It takes about a minute." },
   { panel: "collection", title: "Current collection", body: "Tap here to browse the open callsign group, pick your numbers and check out." },
   { target: "#collectionPickButton", title: "Group picker", body: "Shows which callsign group you're on. A gold count means more than one group is open. Tap it to switch, and always check the group name before you pick numbers." },
+  { target: "#collectionDetailsLink", title: "Group details", body: "Tap Details to read more about the group you're on." },
   { panel: "live", title: "Recognition wheel", body: "Watch the live recognition spin. Your numbers are highlighted, and you'll get an alert if one is recognized." },
   { panel: "messages", title: "Messages", body: "Your private chat with GAC. Ask questions anytime." },
   { panel: "orders", title: "My orders", body: "Your purchases, payment requests and order updates." },
