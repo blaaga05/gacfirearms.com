@@ -1,8 +1,8 @@
 // "My notifications": three member switches, saved immediately through one server function.
 const ITEMS=[
-  ['recognition_reminders_enabled','10-minute recognition reminder','A heads-up 10 minutes before a recognition you have a number in.'],
+  ['push_announcements_enabled','New group and announcement alerts','When GAC posts a new group or sends a message to all members.'],
   ['push_messages_enabled','Private message alerts','When GAC sends you a private message.'],
-  ['push_announcements_enabled','New group and announcement alerts','When GAC posts a new group or sends a message to all members.']
+  ['recognition_reminders_enabled','10-minute recognition reminder','A heads-up 10 minutes before a recognition you have a number in.']
 ];
 export function mountNotificationPrefs({host,client,before,onStatus=()=>{}}){
   const card=document.createElement('div');card.id='memberNotificationPrefs';card.className='member-notification-prefs';
