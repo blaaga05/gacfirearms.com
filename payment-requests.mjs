@@ -11,9 +11,9 @@ const STATUS = { open: "Waiting for payment", paid: "Paid", cancelled: "Cancelle
 const FREE_STATUS = { open: "Waiting for member to pick", paid: "Claimed", cancelled: "Cancelled", review: "Needs review" };
 const numList = (a) => (a || []).map((n) => "#" + n).join(", ");
 
-const STYLE = ".pr-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #35473b;padding:12px 0}.pr-row:last-child{border-bottom:0}.pr-main{min-width:0;flex:1}.pr-main strong{display:block;overflow-wrap:anywhere}.pr-main span{display:block;font-size:13px;color:#b7c3bb;overflow-wrap:anywhere}.pr-amount{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.pr-badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #485c4c;color:#d5e3c9;margin-top:4px}.pr-badge[data-s=paid]{border-color:#86b495;color:#bfe3c8}.pr-badge[data-s=review]{border-color:#d6ab62;color:#ffe1a6}.pr-row button{margin:0;min-height:38px;padding:8px 14px}.pr-form{display:grid;gap:8px;max-width:560px}.pr-form select,.pr-form input{margin:0}.pr-member-card{border-color:#d6ab62}.pr-history summary{cursor:pointer;color:#b7c3bb;font-size:14px;padding:8px 0}.pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;margin:6px 0}.pr-grid button{margin:0;padding:8px 0;min-height:40px}.pr-grid button[aria-pressed=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}.pr-numbers{border:1px solid #35473b;border-radius:8px;padding:10px;display:grid;gap:8px}.pr-pay{flex-basis:100%;display:grid;gap:8px;margin-top:6px}.pr-pay .check{font-size:13px;color:#d5e3c9}";
+const STYLE = ".pr-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #35473b;padding:12px 0}.pr-row:last-child{border-bottom:0}.pr-main{min-width:0;flex:1}.pr-main strong{display:block;overflow-wrap:anywhere}.pr-main span{display:block;font-size:13px;color:#b7c3bb;overflow-wrap:anywhere}.pr-amount{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.pr-badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #485c4c;color:#d5e3c9;margin-top:4px}.pr-badge[data-s=paid]{border-color:#86b495;color:#bfe3c8}.pr-badge[data-s=review]{border-color:#d6ab62;color:#ffe1a6}.pr-row button{margin:0;min-height:38px;padding:8px 14px}.pr-form{display:grid;gap:8px;max-width:560px}.pr-form select,.pr-form input{margin:0}.pr-member-card{border-color:#d6ab62}.pr-history summary{cursor:pointer;color:#b7c3bb;font-size:14px;padding:8px 0}.pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;margin:6px 0}.pr-grid button{margin:0;padding:8px 0;min-height:40px}.pr-grid button[aria-pressed=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}.pr-numbers{border:1px solid #35473b;border-radius:8px;padding:10px;display:grid;gap:8px}.pr-pay{flex-basis:100%;display:grid;gap:8px;margin-top:6px}.pr-pay .check{font-size:13px;color:#d5e3c9}.fp-popup{width:min(92vw,460px);max-height:85dvh;overflow:auto;background:#101711;color:#f3f4ed;border:2px solid #d4b466;border-radius:14px;padding:24px;box-shadow:0 20px 80px #000b}.fp-popup::backdrop{background:#000c;backdrop-filter:blur(5px)}.fp-popup h2{font-size:24px;margin:0 0 8px;color:#f3d98f}.fp-popup p{margin:0 0 16px;line-height:1.45}.fp-popup button{display:block;width:100%;margin:8px 0 0;white-space:normal;min-height:44px}";
 
-export function mountPaymentRequests({ client, addAdmin, memberMount, action, status, getCollections = () => [], getAcknowledgment = () => "", onClaimed = null }) {
+export function mountPaymentRequests({ client, addAdmin, memberMount, action, status, getCollections = () => [], getAcknowledgment = () => "", onClaimed = null, onFreePicks = null, openOrders = null, isOnOrders = () => false }) {
   if (!document.getElementById("prStyle")) { const s = el("style", STYLE); s.id = "prStyle"; document.head.append(s); }
   let owner = false, members = [], picked = new Set(), groupPrice = 0, amountTouched = false;
 
@@ -186,10 +186,46 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
     wrap.append(b); ready(); row.append(wrap);
   }
 
+  // ---------- Free pick pop-up ----------
+  let renderedFree = "";
+  const SEEN_KEY = "gacFreePickPromptSeen";
+  const seenIds = () => { try { return new Set(JSON.parse(sessionStorage.getItem(SEEN_KEY) || "[]")); } catch { return new Set(); } };
+  const markSeen = (ids) => { try { const s = seenIds(); ids.forEach((i) => s.add(i)); sessionStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch {} };
+  const dialog = el("dialog", null, "fp-popup"); dialog.setAttribute("aria-labelledby", "freePickTitle");
+  const dTitle = el("h2", "You have a free pick"); dTitle.id = "freePickTitle";
+  const dText = el("p", ""), dGo = el("button", "Go to My orders to claim"), dLater = el("button", "Later", "secondary");
+  dGo.type = dLater.type = "button"; dialog.append(dTitle, dText, dGo, dLater); document.body.append(dialog);
+  let promptIds = [];
+  const closePrompt = () => { markSeen(promptIds); if (dialog.open) dialog.close(); };
+  dLater.onclick = closePrompt;
+  dialog.addEventListener("cancel", (e) => { e.preventDefault(); closePrompt(); });
+  dGo.onclick = () => { closePrompt(); openOrders?.(); setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
+  function maybePrompt(freeOpen) {
+    if (dialog.open || isOnOrders()) return;
+    const seen = seenIds(), fresh = freeOpen.filter((r) => !seen.has(r.id));
+    if (!fresh.length) return;
+    promptIds = fresh.map((r) => r.id);
+    const total = fresh.reduce((n, r) => n + Number(r.pick_count || 0), 0), groups = [...new Set(fresh.map((r) => r.collection))].join(", ");
+    dTitle.textContent = fresh.length === 1 ? "You have a free pick" : "You have " + fresh.length + " free picks";
+    dText.textContent = "GAC gave you " + total + " number" + (total === 1 ? "" : "s") + " to choose in " + groups + " at no charge. Open My orders, pick your numbers, and tap Claim numbers.";
+    try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
+  }
+  // Light check used by the portal's update poll: re-render only when the set of open free picks changes.
+  async function checkFreePicks() {
+    const rows = await read(client.rpc("gac_my_payment_requests"));
+    const freeOpen = rows.filter((r) => r.status === "open" && Number(r.amount_cents) === 0);
+    if (freeOpen.map((r) => r.id).sort().join(",") !== renderedFree) return loadMember();
+    onFreePicks?.(freeOpen); maybePrompt(freeOpen);
+  }
+
   async function loadMember() {
     const rows = await read(client.rpc("gac_my_payment_requests"));
     const open = rows.filter((r) => r.status === "open");
-    const recent = rows.filter((r) => r.status !== "open").slice(0, 5);
+    // A free pick disappears once it's claimed or cancelled; paid requests keep a short history.
+    const recent = rows.filter((r) => r.status !== "open" && Number(r.amount_cents) !== 0).slice(0, 5);
+    const freeOpen = open.filter((r) => Number(r.amount_cents) === 0);
+    renderedFree = freeOpen.map((r) => r.id).sort().join(",");
+    onFreePicks?.(freeOpen); maybePrompt(freeOpen);
     list.replaceChildren(); card.hidden = !open.length && !recent.length;
     const shown = [...open, ...recent], allFree = shown.length && shown.every((r) => Number(r.amount_cents) === 0), anyFree = shown.some((r) => Number(r.amount_cents) === 0);
     cardTitle.textContent = allFree ? "Free picks" : anyFree ? "Requests from GAC" : "Payment requests";
@@ -217,6 +253,7 @@ export function mountPaymentRequests({ client, addAdmin, memberMount, action, st
       return loadMember().catch(() => 0);
     },
     refresh: () => Promise.all([owner ? loadOwner() : null, loadMember()]),
-    clear() { owner = false; members = []; picked.clear(); list.replaceChildren(); card.hidden = true; $("prOpen").replaceChildren(); $("prDone").replaceChildren(); $("prStatus").textContent = ""; },
+    checkFreePicks: () => checkFreePicks(),
+    clear() { renderedFree = ""; if (dialog.open) dialog.close(); onFreePicks?.([]); owner = false; members = []; picked.clear(); list.replaceChildren(); card.hidden = true; $("prOpen").replaceChildren(); $("prDone").replaceChildren(); $("prStatus").textContent = ""; },
   };
 }
