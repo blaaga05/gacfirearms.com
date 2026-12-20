@@ -10,7 +10,7 @@ import {mountPaymentTabs} from './payments-tabs.mjs?v=2';
 import {mountMerchStock} from './merch-stock.mjs?v=2';
 import {mountSimpleTabs} from './simple-tabs.mjs?v=5-member-seg';
 import {mountStoreOrdersAdmin} from './store-orders-admin.mjs?v=20261212-link';
-import {mountPaymentRequests} from './payment-requests.mjs?v=20261215-payreq3';
+import {mountPaymentRequests} from './payment-requests.mjs?v=20261220-freepick';
 import {mountGroupPicker} from './group-picker.mjs?v=20261215-picker3';
 import {mountRefundTool} from './refund-tool.mjs?v=20261215-refund3';
 import {mountPaymentsArea} from './payments-area.mjs?v=20261217-req-alerts';
@@ -418,7 +418,7 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  firearmCheckoutAdmin=mountFirearmCheckoutAdmin({client,addAdmin,action,status,onCount:count=>{orderBadge.fc=count;orderBadge.push();attention?.set('firearmHolds',count);}});
  {const host=adminPanels.checkoutControls.querySelector('.card');for(const node of [document.getElementById('firearmShippingCents')?.closest('.card'),document.getElementById('fcControlsCard')])if(node)host.after(node);}
  storeOrdersAdmin=mountStoreOrdersAdmin({client,addAdmin,action,status,onNewOrders:count=>{orderBadge.m=count;orderBadge.push();attention?.set('storeOrders',count);}});
- paymentRequests=mountPaymentRequests({client,addAdmin,memberMount:storeOrdersPanel,action,status,getCollections:()=>collections,getAcknowledgment:()=>purchaseAckStatement});
+ paymentRequests=mountPaymentRequests({client,addAdmin,memberMount:storeOrdersPanel,action,status,getCollections:()=>collections,getAcknowledgment:()=>purchaseAckStatement,onClaimed:()=>{Promise.resolve(refresh?.()).catch(()=>{})}});
  paymentsArea=mountPaymentsArea({client,card:adminPanels.payments.querySelector('.payments-card'),workspace:adminPanels.payments.querySelector('#paymentWorkspace'),requestPanel:adminPanels.paymentRequests,controlsHost:adminPanels.checkoutControls,action,status,messageMember:id=>action(async()=>{show('messages');await messageUI.openMember(id);}),openRefund:id=>refundTool?.openFor(id),onTodo:count=>adminNavigation?.setIndicator('payments',count,'payment items need you')});
  {const fcCard=document.getElementById('fcOrders')?.closest('.card'),h=fcCard?.querySelector('h2');if(h)h.textContent='Firearm orders';const so=adminPanels.storeOrders;if(fcCard){so.append(fcCard);fcCard.id='soFirearms';}const tabs=mountSimpleTabs({panel:so,tabs:[['merch','Merchandise',[so.querySelector('#soMerch')]],['firearms','Firearms',[fcCard].filter(Boolean)],['reviews','Payment reviews',[so.querySelector('#soReviews')]]],openEvent:'gac:orders-open-firearms',openKey:'firearms'});}
  {const spinCheck=mountSpinCheck({client,action,getGroup:()=>collections.find(c=>c.id===$('ownerGroup').value)});$('ownerGroup').addEventListener('change',()=>spinCheck.reset());mountCollectionTabs({panel:adminPanels.collections,$,scheduleTop:[spinCheck.el]});}
