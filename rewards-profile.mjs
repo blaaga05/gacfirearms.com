@@ -1,6 +1,6 @@
 // My profile > Rank & credit: rank progress, GAC credit wallet, rank reward ladder, GAC Legend streak and credit history.
 // Credit is never cash; it pays for logo numbers only and is applied automatically at checkout.
-import {renderRankCard, RANK_META, emblemSrc} from './member-showcase.mjs?v=20261221-rewards1';
+import {renderRankCard, RANK_META, emblemSrc} from './member-showcase.mjs?v=20261221-rewards2';
 
 const KEYS = {1: 'regular', 2: 'dedicated', 3: 'veteran', 4: 'gac_legend'};
 const money = cents => new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: cents % 100 ? 2 : 0}).format((Number(cents) || 0) / 100);
@@ -29,7 +29,23 @@ function styles() {
 .rw-balance span{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#c4b48a}
 .rw-wallet p{margin:6px 0 0!important;font-size:14px!important;color:#d9cfb2!important;line-height:1.5}
 .rw-soon{margin-top:12px!important;padding:9px 12px;border:1px solid #8a6a2a;border-radius:10px;background:#211a0b;color:#f1d98f!important}
-.rw-ladder{display:grid;gap:8px;margin-top:12px}
+.rw-track{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:18px 0 6px}
+.rw-rail{position:absolute;top:27px;height:8px;border-radius:99px;background:#1b251f;border:1px solid #2c3a31;overflow:hidden}
+.rw-rail i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#6a4a2e,#b9c4cc 45%,#f6dc8c 75%,#eaf2fa);box-shadow:0 0 12px #f6dc8c55;transition:width .5s}
+.rw-node{position:relative;display:grid;justify-items:center;text-align:center;gap:2px;min-width:0}
+.rw-badge{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#0d130f;border:2px solid #2c3a31;margin-bottom:6px}
+.rw-badge img{width:44px;height:44px;object-fit:contain}
+.rw-node strong{font-size:13px;color:#eef2ec;letter-spacing:.02em;white-space:nowrap}
+.rw-node b{font-size:17px;color:#e8ece6;font-variant-numeric:tabular-nums}
+.rw-node small{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7f9486}
+.rw-node.is-earned .rw-badge{border-color:#9fd3ad;background:radial-gradient(circle at 35% 30%,#1d2d22,#0d130f)}
+.rw-node.is-earned small{color:#9fd3ad}
+.rw-node.is-next .rw-badge{border-color:#eaf2fa;box-shadow:0 0 0 4px #eaf2fa22,0 0 18px #cfe4ff55;animation:rwPulse 2.4s ease-in-out infinite}
+.rw-node.is-next small{color:#eaf2fa}.rw-node.is-next b{color:#fff}
+.rw-node.is-locked .rw-badge img{filter:grayscale(1);opacity:.45}.rw-node.is-locked strong,.rw-node.is-locked b{opacity:.55}
+@keyframes rwPulse{50%{box-shadow:0 0 0 7px #eaf2fa11,0 0 26px #cfe4ff77}}
+@media(prefers-reduced-motion:reduce){.rw-node.is-next .rw-badge{animation:none}}
+.rw-callout{margin:12px 0 0!important;padding:10px 12px;border:1px solid #3c4b58;border-radius:10px;background:#111820;font-size:14px!important;color:#dfe9f3!important;line-height:1.45}
 .rw-step{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid #26332b;border-radius:12px;background:#0d130f}
 .rw-step img{width:46px;height:46px;object-fit:contain}
 .rw-step strong{display:block;font-size:16px;color:#eef2ec;letter-spacing:.03em}
@@ -56,7 +72,7 @@ function styles() {
 .rw-row .rw-status.used,.rw-row .rw-status.expired{color:#7f9486}
 .rw-empty{color:#8fa497;font-size:14px;margin:8px 0 0}
 .rw-fine{font-size:12px!important;color:#7f9486!important;margin:4px 2px 0!important}
-@media(max-width:560px){.rw-card{padding:16px}.rw-balance b{font-size:38px}.rw-step{grid-template-columns:40px 1fr auto;gap:10px}.rw-step img{width:40px;height:40px}}
+@media(max-width:560px){.rw-card{padding:16px}.rw-balance b{font-size:38px}.rw-badge{width:54px;height:54px}.rw-badge img{width:38px;height:38px}.rw-rail{top:23px}.rw-node strong{font-size:12px}.rw-node b{font-size:15px}}
 `;
   document.head.append(s);
 }
@@ -85,7 +101,7 @@ export function mountRewards({client, mount}) {
   function render() {
     root.replaceChildren();
     // 1. Rank
-    const rankWrap = h('div'); renderRankCard(rankWrap, rank); root.append(rankWrap);
+    const rankWrap = h('div'); renderRankCard(rankWrap, rank, (data.ladder || []).map(s => s.threshold)); root.append(rankWrap);
 
     // 2. Wallet
     const wallet = h('section', 'rw-card rw-wallet');
@@ -99,30 +115,42 @@ export function mountRewards({client, mount}) {
     }
     root.append(wallet);
 
-    // 3. Rank rewards
+    // 3. Rank rewards as a progression track
     const ladderCard = h('section', 'rw-card');
     ladderCard.append(h('span', 'rw-kicker', 'Rank rewards · earned once each'));
-    const ladder = h('div', 'rw-ladder');
-    const nextLevel = (data.ladder || []).find(s => !s.reached)?.level || null;
-    for (const s of data.ladder || []) {
-      const key = KEYS[s.level];
-      const state = s.earned ? 'is-earned' : s.level === nextLevel ? 'is-next' : s.reached ? 'is-earned' : 'is-locked';
-      const row = h('div', 'rw-step ' + state);
-      const img = h('img'); img.src = emblemSrc(key); img.alt = ''; img.decoding = 'async';
-      const text = h('div'); text.append(h('strong', '', RANK_META[key].label));
-      let note = '';
-      if (s.earned) note = 'Collected';
-      else if (s.level === nextLevel && rank?.next_needed && rank?.next_label === RANK_META[key].label) {
-        const n = Number(rank.next_needed) - Number(rank.groups_open || 0);
-        note = n <= 0 ? 'Unlocks when your current collection closes' : n + ' more collection' + (n === 1 ? '' : 's') + ' to unlock';
-      } else if (s.reached) note = 'Reached';
-      else note = 'Locked';
-      text.append(h('small', '', note));
-      const amt = h('div'); amt.append(h('div', 'rw-amt', money(s.amount_cents)), h('span', 'rw-chip', s.earned ? 'Earned' : s.level === nextLevel ? 'Next' : s.reached ? 'Reached' : 'Locked'));
-      row.append(img, text, amt);
-      ladder.append(row);
+    const steps = data.ladder || [];
+    const played = Number(data.played) || 0, openNow = Number(data.open) || 0;
+    const nextStep = steps.find(s => !s.reached) || null;
+    // Fill: nodes sit at the centre of four equal columns; each segment fills by collections toward that rank.
+    const centre = i => (i + 0.5) / steps.length * 100;
+    let fill = 0;
+    if (!nextStep) fill = centre(steps.length - 1);
+    else {
+      const i = steps.indexOf(nextStep), prev = i ? Number(steps[i - 1].threshold) : 0, goal = Number(nextStep.threshold) || 1;
+      const from = i ? centre(i - 1) : 0, frac = Math.max(0, Math.min(1, (played - prev) / Math.max(1, goal - prev)));
+      fill = from + frac * (centre(i) - from);
     }
-    ladderCard.append(ladder);
+    const track = h('div', 'rw-track');
+    const rail = h('div', 'rw-rail'); rail.style.left = '0'; rail.style.right = (100 - centre(steps.length - 1)) + '%';
+    const bar = h('i'); bar.style.width = (fill / centre(steps.length - 1) * 100).toFixed(1) + '%'; rail.append(bar);
+    track.append(rail);
+    for (const s of steps) {
+      const key = KEYS[s.level];
+      const state = s.earned || s.reached ? 'is-earned' : s === nextStep ? 'is-next' : 'is-locked';
+      const node = h('div', 'rw-node ' + state);
+      const badge = h('div', 'rw-badge'); const img = h('img'); img.src = emblemSrc(key); img.alt = ''; img.decoding = 'async'; badge.append(img);
+      const left = Math.max(0, Number(s.threshold) - played - openNow);
+      node.append(badge, h('strong', '', RANK_META[key].label), h('b', '', money(s.amount_cents)),
+        h('small', '', s.earned ? 'Earned' : s.reached ? 'Reached' : s === nextStep ? (left ? left + ' to go' : 'Next close') : s.threshold + ' collections'));
+      track.append(node);
+    }
+    ladderCard.append(track);
+    const call = h('p', 'rw-callout');
+    if (nextStep) {
+      const left = Math.max(0, Number(nextStep.threshold) - played - openNow);
+      call.textContent = played + ' of ' + nextStep.threshold + ' collections · ' + (left ? left + ' more to unlock ' : 'unlocks when your current collection closes: ') + nextStep.label + ' and ' + money(nextStep.amount_cents) + ' credit.';
+    } else call.textContent = 'Every rank reward collected. Keep GAC Legend to earn streak bonuses.';
+    ladderCard.append(call);
     root.append(ladderCard);
 
     // 4. GAC Legend streak
