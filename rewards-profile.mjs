@@ -1,0 +1,164 @@
+// My profile > Rank & credit: rank progress, GAC credit wallet, rank reward ladder, GAC Legend streak and credit history.
+// Credit is never cash; it pays for logo numbers only and is applied automatically at checkout.
+import {renderRankCard, RANK_META, emblemSrc} from './member-showcase.mjs?v=20261221-rewards1';
+
+const KEYS = {1: 'regular', 2: 'dedicated', 3: 'veteran', 4: 'gac_legend'};
+const money = cents => new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: cents % 100 ? 2 : 0}).format((Number(cents) || 0) / 100);
+const day = iso => new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
+const daysLeft = iso => Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
+
+function h(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+let styled = false;
+function styles() {
+  if (styled) return; styled = true;
+  const s = document.createElement('style');
+  s.textContent = `
+.rw{display:grid;gap:16px}
+.rw-card{border:1px solid #2f3d34;border-radius:16px;padding:20px;background:linear-gradient(160deg,#141c17,#0b0f0c)}
+.rw-kicker{font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#91b19d}
+.rw-wallet{position:relative;overflow:hidden;border-color:#6b5a2a;background:radial-gradient(130% 160% at 90% 0%,#2a2412 0%,#14120b 45%,#0b0d0a 100%)}
+.rw-wallet::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#d6b25e,transparent)}
+.rw-balance{display:flex;align-items:baseline;gap:10px;margin:8px 0 4px;flex-wrap:wrap}
+.rw-balance b{font-size:44px;line-height:1;color:#f6e4ae;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.rw-balance span{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#c4b48a}
+.rw-wallet p{margin:6px 0 0!important;font-size:14px!important;color:#d9cfb2!important;line-height:1.5}
+.rw-soon{margin-top:12px!important;padding:9px 12px;border:1px solid #8a6a2a;border-radius:10px;background:#211a0b;color:#f1d98f!important}
+.rw-ladder{display:grid;gap:8px;margin-top:12px}
+.rw-step{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:12px;padding:10px 12px;border:1px solid #26332b;border-radius:12px;background:#0d130f}
+.rw-step img{width:46px;height:46px;object-fit:contain}
+.rw-step strong{display:block;font-size:16px;color:#eef2ec;letter-spacing:.03em}
+.rw-step small{display:block;font-size:12px;color:#8fa497;margin-top:2px}
+.rw-amt{font-size:18px;font-weight:800;color:#e8ece6;font-variant-numeric:tabular-nums;text-align:right}
+.rw-chip{display:block;margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:right}
+.rw-step.is-earned{border-color:#4e6b57;background:#101b14}.rw-step.is-earned .rw-chip{color:#9fd3ad}
+.rw-step.is-next{border-color:#c9d6e3;background:linear-gradient(90deg,#18222c,#0d130f);box-shadow:0 0 0 1px #c9d6e333,0 8px 22px #0006}
+.rw-step.is-next .rw-chip{color:#dfe9f3}.rw-step.is-next .rw-amt{color:#fff}
+.rw-step.is-locked{opacity:.55}.rw-step.is-locked img{filter:grayscale(1)}.rw-step.is-locked .rw-chip{color:#7f9486}
+.rw-streak{border-color:#3c4b58;background:radial-gradient(130% 160% at 10% 0%,#1d2833 0%,#0f1419 55%,#0b0d0a 100%)}
+.rw-streak h3{margin:6px 0 4px!important;font-size:20px!important;color:#eef3f8}
+.rw-streak p{margin:0!important;font-size:14px!important;color:#b9c6d2!important;line-height:1.5}
+.rw-pips{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;margin:14px 0 8px}
+.rw-pips i{height:10px;border-radius:99px;background:#1f2a33;border:1px solid #2e3c48}
+.rw-pips i.on{background:linear-gradient(90deg,#9fb4c8,#eaf2fa);border-color:#eaf2fa}
+.rw-streak.is-locked{opacity:.8}.rw-streak.is-locked .rw-pips i{background:#161d23}
+.rw-hist{display:grid;gap:0;margin-top:8px}
+.rw-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 0;border-bottom:1px solid #222d26}
+.rw-row:last-child{border-bottom:0}
+.rw-row strong{font-size:14px;color:#e8ece6}.rw-row small{font-size:12px;color:#8fa497}
+.rw-row .rw-amt{font-size:15px}
+.rw-row .rw-status{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:right;color:#9fd3ad}
+.rw-row .rw-status.used,.rw-row .rw-status.expired{color:#7f9486}
+.rw-empty{color:#8fa497;font-size:14px;margin:8px 0 0}
+.rw-fine{font-size:12px!important;color:#7f9486!important;margin:4px 2px 0!important}
+@media(max-width:560px){.rw-card{padding:16px}.rw-balance b{font-size:38px}.rw-step{grid-template-columns:40px 1fr auto;gap:10px}.rw-step img{width:40px;height:40px}}
+`;
+  document.head.append(s);
+}
+
+export function mountRewards({client, mount}) {
+  styles();
+  const root = h('div', 'rw');
+  mount.append(root);
+  let data = null, rank = null, loading = null;
+  const read = async q => { const {data, error} = await q; if (error) throw error; return data; };
+
+  async function load() {
+    if (loading) return loading;
+    loading = (async () => {
+      try {
+        const [r, k] = await Promise.all([read(client.rpc('gac_my_rewards')), read(client.rpc('gac_my_rank'))]);
+        data = r; rank = k?.[0] || null; render();
+      } catch {
+        if (!data) root.replaceChildren(h('p', 'rw-empty', 'Rank and credit could not load. Refresh to try again.'));
+      } finally { loading = null; }
+      return data;
+    })();
+    return loading;
+  }
+
+  function render() {
+    root.replaceChildren();
+    // 1. Rank
+    const rankWrap = h('div'); renderRankCard(rankWrap, rank); root.append(rankWrap);
+
+    // 2. Wallet
+    const wallet = h('section', 'rw-card rw-wallet');
+    const bal = h('div', 'rw-balance'); bal.append(h('b', '', money(data.balance_cents)), h('span', '', 'GAC credit'));
+    wallet.append(h('span', 'rw-kicker', 'Your credit'), bal,
+      h('p', '', 'Applied automatically when you check out logo numbers. If a number costs more than your credit, you pay the difference. Credit is not cash and cannot be transferred.'));
+    const open = (data.credits || []).filter(c => c.status === 'available').sort((a, b) => new Date(a.expires_at) - new Date(b.expires_at));
+    if (open.length) {
+      const next = open[0], d = daysLeft(next.expires_at);
+      wallet.append(h('p', d <= 14 ? 'rw-soon' : '', money(next.remaining_cents) + ' expires ' + day(next.expires_at) + (d <= 14 ? ' · ' + d + ' day' + (d === 1 ? '' : 's') + ' left' : '') + '.'));
+    }
+    root.append(wallet);
+
+    // 3. Rank rewards
+    const ladderCard = h('section', 'rw-card');
+    ladderCard.append(h('span', 'rw-kicker', 'Rank rewards · earned once each'));
+    const ladder = h('div', 'rw-ladder');
+    const nextLevel = (data.ladder || []).find(s => !s.reached)?.level || null;
+    for (const s of data.ladder || []) {
+      const key = KEYS[s.level];
+      const state = s.earned ? 'is-earned' : s.level === nextLevel ? 'is-next' : s.reached ? 'is-earned' : 'is-locked';
+      const row = h('div', 'rw-step ' + state);
+      const img = h('img'); img.src = emblemSrc(key); img.alt = ''; img.decoding = 'async';
+      const text = h('div'); text.append(h('strong', '', RANK_META[key].label));
+      let note = '';
+      if (s.earned) note = 'Collected';
+      else if (s.level === nextLevel && rank?.next_needed && rank?.next_label === RANK_META[key].label) {
+        const n = Number(rank.next_needed) - Number(rank.groups_open || 0);
+        note = n <= 0 ? 'Unlocks when your current collection closes' : n + ' more collection' + (n === 1 ? '' : 's') + ' to unlock';
+      } else if (s.reached) note = 'Reached';
+      else note = 'Locked';
+      text.append(h('small', '', note));
+      const amt = h('div'); amt.append(h('div', 'rw-amt', money(s.amount_cents)), h('span', 'rw-chip', s.earned ? 'Earned' : s.level === nextLevel ? 'Next' : s.reached ? 'Reached' : 'Locked'));
+      row.append(img, text, amt);
+      ladder.append(row);
+    }
+    ladderCard.append(ladder);
+    root.append(ladderCard);
+
+    // 4. GAC Legend streak
+    const st = data.streak || {}, every = Number(st.every) || 7, run = Number(st.run) || 0, inCycle = run % every;
+    const streak = h('section', 'rw-card rw-streak' + (st.is_legend ? '' : ' is-locked'));
+    streak.append(h('span', 'rw-kicker', 'GAC Legend streak'), h('h3', '', money(st.cents) + ' every ' + every + ' collections in a row'));
+    const pips = h('div', 'rw-pips'); pips.style.setProperty('--n', every);
+    for (let i = 0; i < every; i++) pips.append(h('i', i < inCycle ? 'on' : ''));
+    streak.append(pips);
+    if (!st.is_legend) streak.append(h('p', '', 'Unlocks at GAC Legend. Hold the top rank through ' + every + ' main collections in a row to earn ' + money(st.cents) + ', again and again. Dropping below GAC Legend resets the streak.'));
+    else streak.append(h('p', '', inCycle + ' of ' + every + ' held · ' + (every - inCycle) + ' more to your next ' + money(st.cents) + '. Minis do not count.'));
+    root.append(streak);
+
+    // 5. History
+    const hist = h('section', 'rw-card');
+    hist.append(h('span', 'rw-kicker', 'Credit history'));
+    const list = h('div', 'rw-hist');
+    if (!(data.credits || []).length) list.append(h('p', 'rw-empty', 'No credit yet. Rank up to earn your first reward.'));
+    for (const c of data.credits || []) {
+      const row = h('div', 'rw-row');
+      const left = h('div'); left.append(h('strong', '', c.label),
+        h('small', '', 'Earned ' + day(c.earned_at) + ' · ' + (c.status === 'expired' ? 'Expired ' : 'Expires ') + day(c.expires_at)));
+      const right = h('div');
+      right.append(h('div', 'rw-amt', c.status === 'available' && c.remaining_cents !== c.amount_cents ? money(c.remaining_cents) + ' of ' + money(c.amount_cents) : money(c.amount_cents)),
+        h('div', 'rw-status ' + c.status, c.status === 'available' ? 'Available' : c.status === 'used' ? 'Used' : 'Expired'));
+      row.append(left, right);
+      list.append(row);
+    }
+    hist.append(list);
+    root.append(hist, h('p', 'rw-fine', 'Credit expires ' + (data.expiry_months || 3) + ' months after it is earned. Ranks are checked when each main collection is recognized; minis never count.'));
+  }
+
+  return {
+    load,
+    balance: async () => Number((await load())?.balance_cents) || 0,
+    cachedBalance: () => Number(data?.balance_cents) || 0,
+    clear() { data = null; rank = null; root.replaceChildren(); }
+  };
+}
