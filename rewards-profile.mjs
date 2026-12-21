@@ -119,7 +119,7 @@ export function mountRewards({client, mount}) {
     const dlg = h('dialog', 'rw-rules'); dlg.setAttribute('aria-label', 'Rank rules');
     const box = h('div', 'rw-rules-in');
     box.append(h('h2', '', 'Rank rules'), h('p', '', 'How ranks, rewards and GAC credit work right now.'));
-    box.append(h('h3', '', 'Ranking up'), h('p', '', 'Join main collections to rank up. Your rank is checked when each main collection’s recognition finishes.'));
+    box.append(h('h3', '', 'Ranking up'), h('p', '', 'Join main collections to rank up. Minis and test groups never count.'));
     const t = h('table'); const hr = h('tr'); hr.append(h('th', '', 'Rank'), h('th', '', 'Collections'), h('th', '', 'Credit (once)'));
     t.append(hr);
     for (const s of steps) { const r = h('tr'); r.append(h('td', '', s.label), h('td', '', String(s.threshold)), h('td', '', money(s.amount_cents))); t.append(r); }
