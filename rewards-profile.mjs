@@ -132,7 +132,7 @@ export function mountRewards({client, mount}) {
       'Veteran & GAC Legend: 10 in a row',
       'Join any main collection to clear your misses.']) ul.append(h('li', line.includes(' in a row') && !line.startsWith('Only') ? 'rw-sub' : '', line));
     box.append(ul);
-    box.append(h('h3', '', 'GAC Legend streak'), h('p', '', 'Hold GAC Legend through ' + (st.every || 5) + ' main collections in a row to earn ' + money(st.cents) + ' credit, again every ' + (st.every || 5) + '. Dropping below GAC Legend resets the streak.'));
+    box.append(h('h3', '', 'GAC Legend streak'), h('p', '', 'At GAC Legend, join ' + (st.every || 5) + ' main collections in a row to earn ' + money(st.cents) + ' credit, again every ' + (st.every || 5) + '. Missing one resets the streak.'));
     box.append(h('h3', '', 'Using GAC credit'));
     const cu = h('ul');
     for (const line of ['Credit only pays for logo numbers.',
@@ -203,19 +203,19 @@ export function mountRewards({client, mount}) {
     if (nextStep) {
       const left = Math.max(0, Number(nextStep.threshold) - played - openNow);
       call.textContent = played + ' of ' + nextStep.threshold + ' collections · ' + (left ? left + ' more to unlock ' : 'unlocks when your current collection closes: ') + nextStep.label + ' and ' + money(nextStep.amount_cents) + ' credit.';
-    } else call.textContent = 'Every rank reward collected. Keep GAC Legend to earn streak bonuses.';
+    } else call.textContent = 'Every rank reward collected. Keep joining at GAC Legend to earn streak bonuses.';
     ladderCard.append(call);
     root.append(ladderCard);
 
     // 4. GAC Legend streak
     const st = data.streak || {}, every = Number(st.every) || 7, run = Number(st.run) || 0, inCycle = run % every;
     const streak = h('section', 'rw-card rw-streak' + (st.is_legend ? '' : ' is-locked'));
-    streak.append(h('span', 'rw-kicker', 'GAC Legend streak'), h('h3', '', money(st.cents) + ' every ' + every + ' collections in a row'));
+    streak.append(h('span', 'rw-kicker', 'GAC Legend streak'), h('h3', '', money(st.cents) + ' every ' + every + ' joined in a row'));
     const pips = h('div', 'rw-pips'); pips.style.setProperty('--n', every);
     for (let i = 0; i < every; i++) pips.append(h('i', i < inCycle ? 'on' : ''));
     streak.append(pips);
-    if (!st.is_legend) streak.append(h('p', '', 'Unlocks at GAC Legend. Hold the top rank through ' + every + ' main collections in a row to earn ' + money(st.cents) + ', again and again. Dropping below GAC Legend resets the streak.'));
-    else streak.append(h('p', '', inCycle + ' of ' + every + ' held · ' + (every - inCycle) + ' more to your next ' + money(st.cents) + '. Minis do not count.'));
+    if (!st.is_legend) streak.append(h('p', '', 'Unlocks at GAC Legend. Join ' + every + ' main collections in a row to earn ' + money(st.cents) + ', again and again. Missing one resets the streak.'));
+    else streak.append(h('p', '', inCycle + ' of ' + every + ' joined · ' + (every - inCycle) + ' more in a row for your next ' + money(st.cents) + '. Missing one resets it.'));
     root.append(streak);
 
     // 5. History
