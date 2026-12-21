@@ -20,6 +20,19 @@ function styles() {
   const s = document.createElement('style');
   s.textContent = `
 .rw{display:grid;gap:16px}
+.rw-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rw-rulesbtn{margin:0!important;min-height:36px;padding:6px 14px!important;border:1px solid #4e6b57!important;border-radius:999px!important;background:#101b14!important;color:#cfe6d6!important;font-size:13px!important;font-weight:700;letter-spacing:.06em;cursor:pointer;white-space:nowrap}
+dialog.rw-rules{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 40px);padding:0;border:1px solid #3a4b40;border-radius:16px;background:#0e1410;color:#e8ece6;box-shadow:0 20px 60px #000c}
+dialog.rw-rules::backdrop{background:#000a}
+.rw-rules-in{padding:20px 22px 22px;overflow:auto;max-height:calc(100vh - 40px);box-sizing:border-box}
+.rw-rules h2{margin:0 0 4px!important;font-size:22px!important;color:#f4f6f2}
+.rw-rules h3{margin:18px 0 6px!important;font-size:13px!important;letter-spacing:.16em;text-transform:uppercase;color:#91b19d}
+.rw-rules p,.rw-rules li{font-size:15px!important;line-height:1.5;color:#d3dbd5!important;margin:0 0 6px!important}
+.rw-rules ul{margin:0;padding-left:20px}
+.rw-rules table{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0}
+.rw-rules th,.rw-rules td{white-space:nowrap;text-align:left;padding:7px 6px;border-bottom:1px solid #26332b;color:#d3dbd5}
+.rw-rules th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8fa497}
+.rw-rules-close{width:100%;margin-top:18px!important}
 label.use-credit{margin:10px 0;padding:12px 14px;border:1px solid #8a6a2a;border-radius:12px;background:linear-gradient(90deg,#221b0c,#14120b);color:#f6e4ae;font-weight:700;cursor:pointer}
 label.use-credit input{accent-color:#d6b25e;width:20px;height:20px}
 .rw-card{border:1px solid #2f3d34;border-radius:16px;padding:20px;background:linear-gradient(160deg,#141c17,#0b0f0c)}
@@ -100,6 +113,42 @@ export function mountRewards({client, mount}) {
     return loading;
   }
 
+  function openRules() {
+    const steps = data?.ladder || [], st = data?.streak || {};
+    const dlg = h('dialog', 'rw-rules'); dlg.setAttribute('aria-label', 'Rank rules');
+    const box = h('div', 'rw-rules-in');
+    box.append(h('h2', '', 'Rank rules'), h('p', '', 'How ranks, rewards and GAC credit work right now.'));
+    box.append(h('h3', '', 'Ranking up'), h('p', '', 'Join main collections to rank up. Minis and test groups never count. Your rank is checked when each main collection’s recognition finishes.'));
+    const t = h('table'); const hr = h('tr'); hr.append(h('th', '', 'Rank'), h('th', '', 'Collections'), h('th', '', 'Credit (once)'));
+    t.append(hr);
+    for (const s of steps) { const r = h('tr'); r.append(h('td', '', s.label), h('td', '', String(s.threshold)), h('td', '', money(s.amount_cents))); t.append(r); }
+    box.append(t);
+    box.append(h('h3', '', 'Missing collections'));
+    const ul = h('ul');
+    for (const line of ['Joining any main collection resets your missed count to zero.',
+      'Regular: drop after 5 main collections missed in a row.',
+      'Dedicated: drop to Regular after 5 missed in a row.',
+      'Veteran: drop to Dedicated after 10 missed in a row.',
+      'GAC Legend: drop to Veteran after 10 missed in a row.',
+      'Keep missing and you keep dropping. A rank reward is only paid once, even if you earn the rank again.']) ul.append(h('li', '', line));
+    box.append(ul);
+    box.append(h('h3', '', 'GAC Legend streak'), h('p', '', 'Hold GAC Legend through ' + (st.every || 5) + ' main collections in a row to earn ' + money(st.cents) + ' credit, again every ' + (st.every || 5) + '. Dropping below GAC Legend resets the streak.'));
+    box.append(h('h3', '', 'Using GAC credit'));
+    const cu = h('ul');
+    for (const line of ['Credit only pays for logo numbers.',
+      'Turn on “Use my GAC credit” at checkout. If your numbers cost more, you pay the difference by card.',
+      'Credit expires ' + (data?.expiry_months || 3) + ' months after it is earned. We remind you a week before.',
+      'Credit is not cash and cannot be transferred.']) cu.append(h('li', '', line));
+    box.append(cu, h('p', '', 'GAC may update these rules. This page always shows the current ones.'));
+    const close = h('button', 'rw-rules-close', 'Close'); close.type = 'button'; close.onclick = () => dlg.close();
+    box.append(close); dlg.append(box);
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg);
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    close.focus();
+  }
+
   function render() {
     root.replaceChildren();
     // 1. Rank
@@ -119,7 +168,10 @@ export function mountRewards({client, mount}) {
 
     // 3. Rank rewards as a progression track
     const ladderCard = h('section', 'rw-card');
-    ladderCard.append(h('span', 'rw-kicker', 'Rank rewards · earned once each'));
+    const head = h('div', 'rw-head');
+    const rulesBtn = h('button', 'rw-rulesbtn', 'Rank rules'); rulesBtn.type = 'button'; rulesBtn.onclick = openRules;
+    head.append(h('span', 'rw-kicker', 'Rank rewards · earned once each'), rulesBtn);
+    ladderCard.append(head);
     const steps = data.ladder || [];
     const played = Number(data.played) || 0, openNow = Number(data.open) || 0;
     const nextStep = steps.find(s => !s.reached) || null;
