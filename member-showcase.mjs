@@ -243,7 +243,7 @@ export function renderLogoVault(container, groups, opts) {
 // Finished-collection count where each rank starts (before any missed-collection drop).
 const RANK_FLOORS = {Regular: 5, Dedicated: 10, Veteran: 20, 'GAC Legend': 35};
 
-function renderRank(rank, hero, cardMarks) {
+function renderRank(rank, hero, cardMarks, floorsList = Object.values(RANK_FLOORS)) {
   const key = RANK_META[rank.badge_key] ? rank.badge_key : rankKeyFor(rank.badge_label);
   const played = Number(rank.groups_played) || 0;
   const open = Number(rank.groups_open) || 0;
@@ -264,7 +264,7 @@ function renderRank(rank, hero, cardMarks) {
   } else {
     const remaining = Number(rank.next_needed) - open;
     const target = played + Number(rank.next_needed);
-    const floors = Object.values(RANK_FLOORS).filter(f => f < target);
+    const floors = floorsList.filter(f => f < target);
     const start = Math.min(played, floors.length ? Math.max(...floors) : 0);
     pct = target > start ? Math.max(4, Math.min(100, ((played + open - start) / (target - start)) * 100)) : 100;
     const bar = h('div', 'lv-bar'); const fill = h('i'); fill.style.width = pct.toFixed(1) + '%'; bar.append(fill);
@@ -297,11 +297,11 @@ function applyRankMarks(rank, cardMarks) {
 }
 
 // My profile > Rank & credit: the same rank card the vault used to show.
-export function renderRankCard(container, rank) {
+export function renderRankCard(container, rank, floors) {
   injectStyles();
   const hero = h('section', 'lv-rankhero'); hero.hidden = true;
   container.replaceChildren(hero);
-  if (rank) renderRank(rank, hero, []);
+  if (rank) renderRank(rank, hero, [], Array.isArray(floors) && floors.length === 4 ? floors.map(Number) : undefined);
   return hero;
 }
 export {RANK_META, emblemSrc, rankKeyFor};
