@@ -36,7 +36,7 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
 <label>GAC Legend ($)<input id="rwaR4" type="number" min="0.01" max="1000" step="0.01" required></label>
 </div>
 <h3>GAC Legend streak</h3>
-<p class="small">Members earn the bonus each time they hold GAC Legend through this many main collections in a row. A new interval counts from each member's current streak.</p>
+<p class="small">Members at GAC Legend earn the bonus each time they join this many main collections in a row. Missing one resets their streak. A new interval counts from each member's current streak.</p>
 <div class="rwa-grid">
 <label>Streak interval (collections in a row)<input id="rwaStreakEvery" type="number" min="1" max="100" step="1" required></label>
 <label>Streak bonus ($)<input id="rwaStreakCents" type="number" min="0.01" max="1000" step="0.01" required></label>
