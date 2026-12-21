@@ -1,13 +1,14 @@
 -- Free groups never count toward ranks, misses or the GAC Legend streak, the same as minis and test groups.
 -- A group is free when its spots cost $0 or its name has the word "free" in it.
+-- Only free groups created from Dec 21, 2026 (Eastern) on are left out: earlier free groups keep counting, so nobody loses progress.
 -- member_ranks now uses the same shared definition as the rewards code.
 begin;
 create or replace function gac_private.is_main_collection(c public.gac_collections)
 returns boolean language sql immutable set search_path='' as $$
  select not c.is_test
-  and c.price_cents>0
   and c.callsign !~* '(^|[^[:alnum:]])mini([^[:alnum:]]|$)'
-  and c.callsign !~* '(^|[^[:alnum:]])free([^[:alnum:]]|$)'
+  and (c.created_at < '2026-12-21 05:00:00+00'::timestamptz
+       or (c.price_cents>0 and c.callsign !~* '(^|[^[:alnum:]])free([^[:alnum:]]|$)'))
 $$;
 revoke all on function gac_private.is_main_collection(public.gac_collections) from public,anon,authenticated;
 
