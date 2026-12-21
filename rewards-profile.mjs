@@ -37,7 +37,7 @@ function styles() {
 .rw-badge img{width:44px;height:44px;object-fit:contain}
 .rw-node strong{font-size:13px;color:#eef2ec;letter-spacing:.02em;white-space:nowrap}
 .rw-node b{font-size:17px;color:#e8ece6;font-variant-numeric:tabular-nums}
-.rw-node small{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7f9486}
+.rw-node small{max-width:100%;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7f9486;overflow-wrap:anywhere;line-height:1.3}
 .rw-node.is-earned .rw-badge{border-color:#9fd3ad;background:radial-gradient(circle at 35% 30%,#1d2d22,#0d130f)}
 .rw-node.is-earned small{color:#9fd3ad}
 .rw-node.is-next .rw-badge{border-color:#eaf2fa;box-shadow:0 0 0 4px #eaf2fa22,0 0 18px #cfe4ff55;animation:rwPulse 2.4s ease-in-out infinite}
@@ -141,7 +141,7 @@ export function mountRewards({client, mount}) {
       const badge = h('div', 'rw-badge'); const img = h('img'); img.src = emblemSrc(key); img.alt = ''; img.decoding = 'async'; badge.append(img);
       const left = Math.max(0, Number(s.threshold) - played - openNow);
       node.append(badge, h('strong', '', RANK_META[key].label), h('b', '', money(s.amount_cents)),
-        h('small', '', s.earned ? 'Earned' : s.reached ? 'Reached' : s === nextStep ? (left ? left + ' to go' : 'Next close') : s.threshold + ' collections'));
+        h('small', '', s.earned ? 'Earned' : s.reached ? 'Reached' : s === nextStep ? (left ? left + ' to go' : 'Next close') : 'At ' + s.threshold));
       track.append(node);
     }
     ladderCard.append(track);
