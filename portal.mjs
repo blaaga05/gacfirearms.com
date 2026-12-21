@@ -27,7 +27,7 @@ import {mountNotificationPrefs} from './notification-prefs.mjs?v=20261220-order'
 import {wheelSequence} from './wheel-sequence.mjs?v=20261011-multi-spin';
 import {mountMessages} from './messages.mjs?v=20261216-chat-close'
 import {renderLogoVault,renderWinnersCircle,winnersCircleShell,cachedImageBlob,cachedImageUrl,clearMemberImageCache} from './member-showcase.mjs?v=20261221-rewards2';
-import {mountRewards} from './rewards-profile.mjs?v=20261221-rules3';
+import {mountRewards} from './rewards-profile.mjs?v=20261221-free1';
 import {mountRewardsAdmin} from './rewards-admin.mjs?v=20261221-rewards2';
 export function mountPortal({client,api,status,action,refresh}){
  const $=id=>document.getElementById(id),el=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;return x},read=async q=>{const {data,error}=await q;if(error)throw error;return data};
