@@ -50,7 +50,7 @@ function styles() {
 .rw-hist{display:grid;gap:0;margin-top:8px}
 .rw-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 0;border-bottom:1px solid #222d26}
 .rw-row:last-child{border-bottom:0}
-.rw-row strong{font-size:14px;color:#e8ece6}.rw-row small{font-size:12px;color:#8fa497}
+.rw-row strong{display:block;font-size:14px;color:#e8ece6}.rw-row small{display:block;margin-top:2px;font-size:12px;color:#8fa497}
 .rw-row .rw-amt{font-size:15px}
 .rw-row .rw-status{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:right;color:#9fd3ad}
 .rw-row .rw-status.used,.rw-row .rw-status.expired{color:#7f9486}
