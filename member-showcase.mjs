@@ -222,7 +222,8 @@ export function renderLogoVault(container, groups, opts) {
   const cardMarks = [];
   if (opts.loadRank) {
     Promise.resolve().then(opts.loadRank).then(rank => {
-      if (rank && container.contains(hero)) renderRank(rank, hero, cardMarks);
+      // Rank progress lives in My profile > Rank & credit; the vault only shows logos (cards keep the rank emblem).
+      if (rank && container.contains(hero)) applyRankMarks(rank, cardMarks);
     }).catch(() => { /* rank header stays hidden */ });
   }
 
@@ -285,10 +286,25 @@ function renderRank(rank, hero, cardMarks) {
   }
   hero.hidden = false;
 
+  applyRankMarks(rank, cardMarks);
+}
+
+function applyRankMarks(rank, cardMarks) {
+  const key = RANK_META[rank.badge_key] ? rank.badge_key : rankKeyFor(rank.badge_label);
   if (key) for (const mark of cardMarks) {
     mark.src = emblemSrc(key); mark.classList.add('lv-mark--rank'); mark.title = RANK_META[key].label + ' rank';
   }
 }
+
+// My profile > Rank & credit: the same rank card the vault used to show.
+export function renderRankCard(container, rank) {
+  injectStyles();
+  const hero = h('section', 'lv-rankhero'); hero.hidden = true;
+  container.replaceChildren(hero);
+  if (rank) renderRank(rank, hero, []);
+  return hero;
+}
+export {RANK_META, emblemSrc, rankKeyFor};
 
 function logoCard(group, opts, cardMarks = []) {
   const card = h('article', 'lv-card');
@@ -300,6 +316,7 @@ function logoCard(group, opts, cardMarks = []) {
   const tags = h('div', 'lv-tags');
   const orders = group.orders;
   if (orders.some(o => o.is_test)) tags.append(h('span', 'lv-tag test', 'Test'));
+  else if (orders.some(o => o.assignment_kind === 'complimentary' && String(o.payment_reference || '').startsWith('CREDIT-'))) tags.append(h('span', 'lv-tag', 'GAC credit'));
   else if (orders.some(o => o.assignment_kind === 'complimentary')) tags.append(h('span', 'lv-tag', 'Complimentary'));
   else if (orders.some(o => o.assignment_kind === 'external_payment')) tags.append(h('span', 'lv-tag', 'Paid elsewhere'));
   else tags.append(h('span', 'lv-tag', 'Verified owner'));
