@@ -20,6 +20,8 @@ function styles() {
   const s = document.createElement('style');
   s.textContent = `
 .rw{display:grid;gap:16px}
+label.use-credit{margin:10px 0;padding:12px 14px;border:1px solid #8a6a2a;border-radius:12px;background:linear-gradient(90deg,#221b0c,#14120b);color:#f6e4ae;font-weight:700;cursor:pointer}
+label.use-credit input{accent-color:#d6b25e;width:20px;height:20px}
 .rw-card{border:1px solid #2f3d34;border-radius:16px;padding:20px;background:linear-gradient(160deg,#141c17,#0b0f0c)}
 .rw-kicker{font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#91b19d}
 .rw-wallet{position:relative;overflow:hidden;border-color:#6b5a2a;background:radial-gradient(130% 160% at 90% 0%,#2a2412 0%,#14120b 45%,#0b0d0a 100%)}
@@ -107,7 +109,7 @@ export function mountRewards({client, mount}) {
     const wallet = h('section', 'rw-card rw-wallet');
     const bal = h('div', 'rw-balance'); bal.append(h('b', '', money(data.balance_cents)), h('span', '', 'GAC credit'));
     wallet.append(h('span', 'rw-kicker', 'Your credit'), bal,
-      h('p', '', 'Applied automatically when you check out logo numbers. If a number costs more than your credit, you pay the difference. Credit is not cash and cannot be transferred.'));
+      h('p', '', 'Use it on logo numbers by turning on “Use my GAC credit” at checkout. If your numbers cost more than your credit, you pay the difference by card. Credit is not cash and cannot be transferred.'));
     const open = (data.credits || []).filter(c => c.status === 'available').sort((a, b) => new Date(a.expires_at) - new Date(b.expires_at));
     if (open.length) {
       const next = open[0], d = daysLeft(next.expires_at);
