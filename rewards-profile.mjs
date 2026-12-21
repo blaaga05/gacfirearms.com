@@ -29,6 +29,7 @@ dialog.rw-rules::backdrop{background:#000a}
 .rw-rules h3{margin:18px 0 6px!important;font-size:13px!important;letter-spacing:.16em;text-transform:uppercase;color:#91b19d}
 .rw-rules p,.rw-rules li{font-size:15px!important;line-height:1.5;color:#d3dbd5!important;margin:0 0 6px!important}
 .rw-rules ul{margin:0;padding-left:20px}
+.rw-rules li.rw-sub{list-style:circle;margin-left:18px!important;font-weight:600;color:#eef2ec!important}
 .rw-rules table{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0}
 .rw-rules th,.rw-rules td{white-space:nowrap;text-align:left;padding:7px 6px;border-bottom:1px solid #26332b;color:#d3dbd5}
 .rw-rules th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8fa497}
@@ -118,19 +119,18 @@ export function mountRewards({client, mount}) {
     const dlg = h('dialog', 'rw-rules'); dlg.setAttribute('aria-label', 'Rank rules');
     const box = h('div', 'rw-rules-in');
     box.append(h('h2', '', 'Rank rules'), h('p', '', 'How ranks, rewards and GAC credit work right now.'));
-    box.append(h('h3', '', 'Ranking up'), h('p', '', 'Join main collections to rank up. Minis and test groups never count. Your rank is checked when each main collection’s recognition finishes.'));
+    box.append(h('h3', '', 'Ranking up'), h('p', '', 'Join main collections to rank up. Your rank is checked when each main collection’s recognition finishes.'));
     const t = h('table'); const hr = h('tr'); hr.append(h('th', '', 'Rank'), h('th', '', 'Collections'), h('th', '', 'Credit (once)'));
     t.append(hr);
     for (const s of steps) { const r = h('tr'); r.append(h('td', '', s.label), h('td', '', String(s.threshold)), h('td', '', money(s.amount_cents))); t.append(r); }
     box.append(t);
     box.append(h('h3', '', 'Missing collections'));
     const ul = h('ul');
-    for (const line of ['Joining any main collection resets your missed count to zero.',
-      'Regular: drop after 5 main collections missed in a row.',
-      'Dedicated: drop to Regular after 5 missed in a row.',
-      'Veteran: drop to Dedicated after 10 missed in a row.',
-      'GAC Legend: drop to Veteran after 10 missed in a row.',
-      'Keep missing and you keep dropping. A rank reward is only paid once, even if you earn the rank again.']) ul.append(h('li', '', line));
+    for (const line of ['Missing one won’t reset your progress.',
+      'Only a miss streak drops you a rank:',
+      'Regular & Dedicated: 5 in a row',
+      'Veteran & GAC Legend: 10 in a row',
+      'Join any main collection to clear your misses.']) ul.append(h('li', line.includes(' in a row') && !line.startsWith('Only') ? 'rw-sub' : '', line));
     box.append(ul);
     box.append(h('h3', '', 'GAC Legend streak'), h('p', '', 'Hold GAC Legend through ' + (st.every || 5) + ' main collections in a row to earn ' + money(st.cents) + ' credit, again every ' + (st.every || 5) + '. Dropping below GAC Legend resets the streak.'));
     box.append(h('h3', '', 'Using GAC credit'));
