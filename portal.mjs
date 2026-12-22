@@ -13,7 +13,7 @@ import {mountStoreOrdersAdmin} from './store-orders-admin.mjs?v=20261212-link';
 import {mountPaymentRequests} from './payment-requests.mjs?v=20261220-freepick4';
 import {mountGroupPicker} from './group-picker.mjs?v=20261215-picker3';
 import {mountRefundTool} from './refund-tool.mjs?v=20261215-refund3';
-import {mountPaymentsArea} from './payments-area.mjs?v=20261217-req-alerts';
+import {mountPaymentsArea} from './payments-area.mjs?v=20261222-credit1';
 import {mountSpinCheck} from './spin-check.mjs?v=20261215-spin1';
 import {mountAppointments} from './appointments.mjs?v=20261218-member-banner';
 import {mountMemberTour} from './member-tour.mjs?v=20261220-tour-profile';
@@ -27,8 +27,8 @@ import {mountNotificationPrefs} from './notification-prefs.mjs?v=20261220-order'
 import {wheelSequence} from './wheel-sequence.mjs?v=20261011-multi-spin';
 import {mountMessages} from './messages.mjs?v=20261216-chat-close'
 import {renderLogoVault,renderWinnersCircle,winnersCircleShell,cachedImageBlob,cachedImageUrl,clearMemberImageCache} from './member-showcase.mjs?v=20261221-rewards2';
-import {mountRewards} from './rewards-profile.mjs?v=20261222-owner1';
-import {mountRewardsAdmin} from './rewards-admin.mjs?v=20261222-gift1';
+import {mountRewards} from './rewards-profile.mjs?v=20261222-watch1';
+import {mountRewardsAdmin} from './rewards-admin.mjs?v=20261222-tabs1';
 export function mountPortal({client,api,status,action,refresh}){
  const $=id=>document.getElementById(id),el=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;return x},read=async q=>{const {data,error}=await q;if(error)throw error;return data};
  const memberViewKey='gac-member-view:'+location.pathname;const getSavedView=(name,fallback,allowed)=>{try{const value=sessionStorage.getItem(memberViewKey+':'+name);return allowed.includes(value)?value:fallback}catch{return fallback}};const saveView=(name,value)=>{try{sessionStorage.setItem(memberViewKey+':'+name,value)}catch{}};

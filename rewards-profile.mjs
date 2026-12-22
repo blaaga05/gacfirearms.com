@@ -39,6 +39,15 @@ function styles() {
 .rw-money b{display:block;font-size:24px;color:#f6e4ae;font-variant-numeric:tabular-nums}
 .rw-money small{font-size:12px;color:#c4b48a}
 .rw-manage{width:100%;margin:0!important}
+.rw-list{display:grid;gap:0;margin-top:4px}
+.rw-li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid #222d26}
+.rw-li:last-child{border-bottom:0}
+.rw-li strong{display:block;font-size:15px;color:#eef2ec}
+.rw-li small{display:block;font-size:12px;color:#8fa497;margin-top:2px}
+.rw-li .rw-amt{font-size:16px}
+.rw-li .rw-tag{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;text-align:right;color:#eaf2fa}
+.rw-li .rw-tag.soon{color:#f3dc9a}
+.rw-more{margin:8px 0 0!important;min-height:36px;padding:6px 14px!important}
 @media(max-width:560px){.rw-owner{grid-template-columns:1fr;justify-items:center;text-align:center;padding:24px 16px}.rw-owner h2{font-size:30px!important}}
 .rw-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .rw-rulesbtn{margin:0!important;min-height:36px;padding:6px 14px!important;border:1px solid #4e6b57!important;border-radius:999px!important;background:#101b14!important;color:#cfe6d6!important;font-size:13px!important;font-weight:700;letter-spacing:.06em;cursor:pointer;white-space:nowrap}
@@ -117,7 +126,7 @@ export function mountRewards({client, mount, isOwner = () => false, openOwnerRew
   styles();
   const root = h('div', 'rw');
   mount.append(root);
-  let data = null, rank = null, summary = null, loading = null;
+  let data = null, rank = null, summary = null, watch = [], loading = null;
   const read = async q => { const {data, error} = await q; if (error) throw error; return data; };
 
   async function load() {
@@ -127,6 +136,7 @@ export function mountRewards({client, mount, isOwner = () => false, openOwnerRew
         const [r, k] = await Promise.all([read(client.rpc('gac_my_rewards')), read(client.rpc('gac_my_rank'))]);
         data = r; rank = k?.[0] || null;
         summary = isOwner() ? await read(client.rpc('gac_owner_rewards_summary')).catch(() => null) : null;
+        watch = isOwner() ? (await read(client.rpc('gac_owner_rank_watch')).catch(() => [])) || [] : [];
         render();
       } catch {
         if (!data) root.replaceChildren(h('p', 'rw-empty', 'Rank and credit could not load. Refresh to try again.'));
@@ -193,6 +203,50 @@ export function mountRewards({client, mount, isOwner = () => false, openOwnerRew
     } else sum.append(h('p', 'rw-empty', 'The summary could not load. Refresh to try again.'));
     if (openOwnerRewards) { const go = h('button', 'rw-manage', 'Manage rewards'); go.type = 'button'; go.onclick = openOwnerRewards; sum.append(go); }
     root.append(sum);
+
+    // Who is close to a reward
+    const close = watch.filter(w => (w.to_next != null && Number(w.to_next) <= 2 && Number(w.next_reward_cents) > 0) || (w.streak_left != null && Number(w.streak_left) <= 2))
+      .sort((a, b) => Math.min(a.to_next ?? 99, a.streak_left ?? 99) - Math.min(b.to_next ?? 99, b.streak_left ?? 99) || String(a.callsign).localeCompare(String(b.callsign)));
+    const closeCard = h('section', 'rw-card');
+    closeCard.append(h('span', 'rw-kicker', 'Close to a reward · 2 collections or less'));
+    const cl = h('div', 'rw-list');
+    if (!close.length) cl.append(h('p', 'rw-empty', 'Nobody is within 2 collections of a reward right now.'));
+    addRows(cl, close, w => {
+      const streak = w.streak_left != null && Number(w.streak_left) <= 2 && !(w.to_next != null && Number(w.to_next) <= 2 && Number(w.next_reward_cents) > 0);
+      const n = streak ? Number(w.streak_left) : Number(w.to_next);
+      return {
+        title: w.callsign,
+        sub: (w.level_label || 'No rank yet') + ' · ' + w.played + ' collection' + (w.played === 1 ? '' : 's') + (Number(w.open_now) ? ' + ' + w.open_now + ' open' : ''),
+        amt: streak ? money(data?.streak?.cents) : money(w.next_reward_cents),
+        tag: n === 0 ? (streak ? 'Streak bonus next' : w.next_label + ' when open closes') : n + ' to ' + (streak ? 'streak bonus' : w.next_label),
+        soon: n <= 1
+      };
+    });
+    closeCard.append(cl); root.append(closeCard);
+
+    // Who holds credit
+    const holders = watch.filter(w => Number(w.balance_cents) > 0).sort((a, b) => Number(b.balance_cents) - Number(a.balance_cents) || String(a.callsign).localeCompare(String(b.callsign)));
+    const credCard = h('section', 'rw-card');
+    credCard.append(h('span', 'rw-kicker', 'Member credit balances'));
+    const cr = h('div', 'rw-list');
+    if (!holders.length) cr.append(h('p', 'rw-empty', 'No member has credit right now.'));
+    addRows(cr, holders, w => ({title: w.callsign, sub: w.level_label || 'No rank yet', amt: money(w.balance_cents), tag: 'Available', soon: false}));
+    credCard.append(cr); root.append(credCard);
+  }
+
+  // Shows the first 8 rows, with a button for the rest.
+  function addRows(list, rows, fmt) {
+    const draw = all => {
+      list.querySelectorAll('.rw-li,.rw-more').forEach(n => n.remove());
+      for (const w of (all ? rows : rows.slice(0, 8))) {
+        const f = fmt(w), row = h('div', 'rw-li'), left = h('div'), right = h('div');
+        left.append(h('strong', '', f.title), h('small', '', f.sub));
+        right.append(h('div', 'rw-amt', f.amt), h('span', 'rw-tag' + (f.soon ? ' soon' : ''), f.tag));
+        row.append(left, right); list.append(row);
+      }
+      if (!all && rows.length > 8) { const more = h('button', 'rw-more secondary', 'Show all ' + rows.length); more.type = 'button'; more.onclick = () => draw(true); list.append(more); }
+    };
+    draw(false);
   }
 
   function render() {
