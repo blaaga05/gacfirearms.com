@@ -27,7 +27,7 @@ import {mountNotificationPrefs} from './notification-prefs.mjs?v=20261220-order'
 import {wheelSequence} from './wheel-sequence.mjs?v=20261011-multi-spin';
 import {mountMessages} from './messages.mjs?v=20261216-chat-close'
 import {renderLogoVault,renderWinnersCircle,winnersCircleShell,cachedImageBlob,cachedImageUrl,clearMemberImageCache} from './member-showcase.mjs?v=20261221-rewards2';
-import {mountRewards} from './rewards-profile.mjs?v=20261221-streak1';
+import {mountRewards} from './rewards-profile.mjs?v=20261222-owner1';
 import {mountRewardsAdmin} from './rewards-admin.mjs?v=20261222-gift1';
 export function mountPortal({client,api,status,action,refresh}){
  const $=id=>document.getElementById(id),el=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;return x},read=async q=>{const {data,error}=await q;if(error)throw error;return data};
@@ -430,6 +430,6 @@ $('saveGroupTitle').onclick=()=>action(async()=>{if(!owner)throw Error('Owner ac
  showAdmin(ownerPanel);
  showAdmin(ownerPanel);
  prof.append($('newPassword'));
- let profileTabs=null;{const wrap=()=>{const d=document.createElement('div');return d};const rewardsWrap=wrap(),profileWrap=wrap(),notifyWrap=wrap(),passwordWrap=wrap();rewards=mountRewards({client,mount:rewardsWrap});{const u=document.getElementById('useCredit');if(u)u.onchange=()=>renderCollections();}for(const n of [...prof.children]){if(n.id==='profile')profileWrap.append(n);else if(n.id==='newPassword')passwordWrap.append(n);else notifyWrap.append(n);}prof.append(rewardsWrap,profileWrap,notifyWrap,passwordWrap);profileTabs=mountSimpleTabs({panel:prof,variant:'member',tabs:[['rewards','Rewards',[rewardsWrap]],['details','Profile',[profileWrap]],['notifications','Notifications',[notifyWrap]],['password','Password',[passwordWrap]]]});}
+ let profileTabs=null;{const wrap=()=>{const d=document.createElement('div');return d};const rewardsWrap=wrap(),profileWrap=wrap(),notifyWrap=wrap(),passwordWrap=wrap();rewards=mountRewards({client,mount:rewardsWrap,isOwner:()=>owner,openOwnerRewards:()=>{show('admin');showAdmin('rewards');}});{const u=document.getElementById('useCredit');if(u)u.onchange=()=>renderCollections();}for(const n of [...prof.children]){if(n.id==='profile')profileWrap.append(n);else if(n.id==='newPassword')passwordWrap.append(n);else notifyWrap.append(n);}prof.append(rewardsWrap,profileWrap,notifyWrap,passwordWrap);profileTabs=mountSimpleTabs({panel:prof,variant:'member',tabs:[['rewards','Rewards',[rewardsWrap]],['details','Profile',[profileWrap]],['notifications','Notifications',[notifyWrap]],['password','Password',[passwordWrap]]]});}
  return {sync,clear,copyDefaults,applyCopy,openProfile(tab){show('profile');if(tab)profileTabs?.select(tab)},enforce(){paymentUI?.enforce?.();for(const b of document.querySelectorAll('[data-locked]'))b.disabled=true;manualAssignment?.enforce();updateCheckout();$('randomNumber').disabled=!holds?.availableNumbers().length;holds?.enforce();messageUI?.enforce();$('archivePrevious').disabled=archivePage===0;$('archiveNext').disabled=archivePage>=Math.max(1,Math.ceil(archiveMatches().length/5))-1}};
 }

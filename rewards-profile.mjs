@@ -20,6 +20,26 @@ function styles() {
   const s = document.createElement('style');
   s.textContent = `
 .rw{display:grid;gap:16px}
+.rw-owner{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:20px;border:1px solid #6b5a2a;border-radius:16px;padding:22px;background:radial-gradient(120% 140% at 0% 0%,#2a2412 0%,#121410 45%,#090b09 100%)}
+.rw-owner::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#d6b25e,#f3dc9a,#d6b25e,transparent)}
+.rw-owner-badge{position:relative;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#2b302d,#0b0d0c 70%);border:2px solid #b48a3c;box-shadow:0 0 0 4px #d6b25e1f,0 0 26px #d6b25e33,inset 0 2px 8px #fff1}
+.rw-owner-badge img{width:78px;height:auto;display:block;filter:drop-shadow(0 2px 4px #000a)}
+.rw-owner-plate{position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);padding:3px 10px;border-radius:6px;background:linear-gradient(180deg,#f3dc9a,#c9a24f);color:#1a1408;font-size:11px;font-weight:900;letter-spacing:.2em;box-shadow:0 2px 6px #0008}
+.rw-owner-kicker{font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#c4b48a}
+.rw-owner h2{margin:6px 0 2px!important;font-size:36px!important;line-height:1;letter-spacing:.06em;text-transform:uppercase;color:#f6e4ae}
+.rw-owner p{margin:6px 0 0!important;font-size:14px!important;color:#d9cfb2!important;line-height:1.45}
+.rw-sum{display:grid;gap:14px}
+.rw-ranks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rw-rk{display:grid;justify-items:center;gap:2px;padding:10px 4px;border:1px solid #26332b;border-radius:12px;background:#0d130f;text-align:center;min-width:0}
+.rw-rk img{width:40px;height:40px;object-fit:contain}
+.rw-rk b{font-size:24px;color:#f4f6f2;font-variant-numeric:tabular-nums;line-height:1.1}
+.rw-rk small{font-size:11px;color:#9fb0a4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rw-money{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rw-money div{padding:12px;border:1px solid #3a3320;border-radius:12px;background:#14120b}
+.rw-money b{display:block;font-size:24px;color:#f6e4ae;font-variant-numeric:tabular-nums}
+.rw-money small{font-size:12px;color:#c4b48a}
+.rw-manage{width:100%;margin:0!important}
+@media(max-width:560px){.rw-owner{grid-template-columns:1fr;justify-items:center;text-align:center;padding:24px 16px}.rw-owner h2{font-size:30px!important}}
 .rw-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .rw-rulesbtn{margin:0!important;min-height:36px;padding:6px 14px!important;border:1px solid #4e6b57!important;border-radius:999px!important;background:#101b14!important;color:#cfe6d6!important;font-size:13px!important;font-weight:700;letter-spacing:.06em;cursor:pointer;white-space:nowrap}
 dialog.rw-rules{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 40px);padding:0;border:1px solid #3a4b40;border-radius:16px;background:#0e1410;color:#e8ece6;box-shadow:0 20px 60px #000c}
@@ -93,11 +113,11 @@ label.use-credit input{accent-color:#d6b25e;width:20px;height:20px}
   document.head.append(s);
 }
 
-export function mountRewards({client, mount}) {
+export function mountRewards({client, mount, isOwner = () => false, openOwnerRewards = null}) {
   styles();
   const root = h('div', 'rw');
   mount.append(root);
-  let data = null, rank = null, loading = null;
+  let data = null, rank = null, summary = null, loading = null;
   const read = async q => { const {data, error} = await q; if (error) throw error; return data; };
 
   async function load() {
@@ -105,7 +125,9 @@ export function mountRewards({client, mount}) {
     loading = (async () => {
       try {
         const [r, k] = await Promise.all([read(client.rpc('gac_my_rewards')), read(client.rpc('gac_my_rank'))]);
-        data = r; rank = k?.[0] || null; render();
+        data = r; rank = k?.[0] || null;
+        summary = isOwner() ? await read(client.rpc('gac_owner_rewards_summary')).catch(() => null) : null;
+        render();
       } catch {
         if (!data) root.replaceChildren(h('p', 'rw-empty', 'Rank and credit could not load. Refresh to try again.'));
       } finally { loading = null; }
@@ -149,8 +171,35 @@ export function mountRewards({client, mount}) {
     close.focus();
   }
 
+  function renderOwner() {
+    const card = h('section', 'rw-owner');
+    const badge = h('div', 'rw-owner-badge'); const img = h('img'); img.src = '/assets/gac-mark-transparent.svg'; img.alt = 'GAC'; badge.append(img, h('span', 'rw-owner-plate', 'OWNER'));
+    const text = h('div'); text.append(h('span', 'rw-owner-kicker', 'Gassett Arms Company'), h('h2', '', 'Founder'), h('p', '', 'Members see their rank, credit and progress here. This is how your rewards program stands today.'));
+    card.append(badge, text); root.append(card);
+    const sum = h('section', 'rw-card rw-sum');
+    sum.append(h('span', 'rw-kicker', 'Rewards program · ' + (summary?.enabled ? 'On' : 'Off')));
+    if (summary) {
+      const ranks = h('div', 'rw-ranks');
+      for (const lv of [1, 2, 3, 4]) {
+        const key = KEYS[lv], cell = h('div', 'rw-rk'), im = h('img'); im.src = emblemSrc(key); im.alt = '';
+        cell.append(im, h('b', '', String(summary.levels?.[lv] ?? 0)), h('small', '', RANK_META[key].label)); ranks.append(cell);
+      }
+      const ranked = [1, 2, 3, 4].reduce((t, l) => t + Number(summary.levels?.[l] || 0), 0);
+      const m = h('div', 'rw-money');
+      const a = h('div'); a.append(h('b', '', money(summary.outstanding_cents)), h('small', '', 'Credit outstanding'));
+      const b = h('div'); b.append(h('b', '', money(summary.expiring_soon_cents)), h('small', '', 'Expiring in 7 days'));
+      m.append(a, b);
+      sum.append(ranks, h('p', 'rw-fine', ranked + ' of ' + (summary.members || 0) + ' active members hold a rank.'), m);
+    } else sum.append(h('p', 'rw-empty', 'The summary could not load. Refresh to try again.'));
+    if (openOwnerRewards) { const go = h('button', 'rw-manage', 'Manage rewards'); go.type = 'button'; go.onclick = openOwnerRewards; sum.append(go); }
+    root.append(sum);
+  }
+
   function render() {
     root.replaceChildren();
+    const owner = isOwner();
+    if (owner) renderOwner();
+    else {
     // 1. Rank
     const rankWrap = h('div'); renderRankCard(rankWrap, rank, (data.ladder || []).map(s => s.threshold)); root.append(rankWrap);
 
@@ -165,6 +214,7 @@ export function mountRewards({client, mount}) {
       wallet.append(h('p', d <= 14 ? 'rw-soon' : '', money(next.remaining_cents) + ' expires ' + day(next.expires_at) + (d <= 14 ? ' · ' + d + ' day' + (d === 1 ? '' : 's') + ' left' : '') + '.'));
     }
     root.append(wallet);
+    }
 
     // 3. Rank rewards as a progression track
     const ladderCard = h('section', 'rw-card');
@@ -218,6 +268,7 @@ export function mountRewards({client, mount}) {
     else streak.append(h('p', '', inCycle + ' of ' + every + ' joined · ' + (every - inCycle) + ' more in a row for your next ' + money(st.cents) + '. Missing one resets it.'));
     root.append(streak);
 
+    if (owner) return;
     // 5. History
     const hist = h('section', 'rw-card');
     hist.append(h('span', 'rw-kicker', 'Credit history'));
