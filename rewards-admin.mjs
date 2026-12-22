@@ -20,7 +20,7 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
 <div id="rwaState" class="rwa-state"></div>
 <form id="rwaForm">
 <h3>Rank requirements</h3>
-<p class="small">Finished main collections needed for each rank (minis and tests never count). This changes ranks site-wide right away: online bar, recognition wheel, My profile and rewards. Missed-collection drop rules stay the same.</p>
+<p class="small">Finished main collections needed for each rank (minis, tests and free groups never count). This changes ranks site-wide right away: online bar, recognition wheel, My profile and rewards. Missed-collection drop rules stay the same.</p>
 <div class="rwa-grid">
 <label>Regular<input id="rwaT1" type="number" min="2" max="500" step="1" required></label>
 <label>Dedicated<input id="rwaT2" type="number" min="3" max="500" step="1" required></label>
@@ -52,6 +52,19 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
 <div id="rwaBack"></div>
 <button id="rwaApprove" type="button">Approve back-credit &amp; turn on rewards</button>
 <button id="rwaToggle" type="button" class="secondary"></button>
+<h3>Give credit to a member</h3>
+<p class="small">Adds GAC credit to one member's account and sends them a notification. It works like rank credit: logo numbers only, turned on at checkout, and it expires on the same schedule.</p>
+<form id="rwaGive">
+<label for="rwaGiveFind">Find a member</label>
+<input id="rwaGiveFind" type="search" placeholder="Type a callsign or name" autocomplete="off">
+<label for="rwaGiveMember">Member</label>
+<select id="rwaGiveMember" required></select>
+<div class="rwa-grid">
+<label>Amount ($)<input id="rwaGiveAmount" type="number" min="0.01" max="1000" step="0.01" required></label>
+<label>Reason (members see this)<input id="rwaGiveReason" type="text" maxlength="80" placeholder="e.g. Thanks for the referral"></label>
+</div>
+<button type="submit">Give credit</button>
+</form>
 <h3>Member credit</h3>
 <input id="rwaFind" type="search" placeholder="Find a member" aria-label="Find a member's credit">
 <div id="rwaMembers"></div>
@@ -60,7 +73,7 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
   const read = async q => { const {data, error} = await q; if (error) throw error; return data; };
   const money = c => new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format((Number(c) || 0) / 100);
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-  let owner = false, settings = null, members = [], back = [];
+  let owner = false, settings = null, members = [], back = [], people = [];
 
   function renderState() {
     const on = !!settings?.enabled;
@@ -95,7 +108,19 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
       const d = el('details'), s = el('summary');
       s.append(el('strong', m.callsign), el('span', money(m.balance_cents) + ' available'));
       d.append(s, el('p', 'Earned ' + money(m.earned_cents) + ' · used ' + money(m.used_cents) + ' · GAC Legend run ' + m.streak_run));
-      for (const c of m.credits || []) d.append(el('p', c.label + ' · ' + money(c.amount_cents) + (c.remaining_cents !== c.amount_cents ? ' (' + money(c.remaining_cents) + ' left)' : '') + ' · ' + (c.source === 'backcredit' ? 'back-credit · ' : '') + 'expires ' + new Date(c.expires_at).toLocaleDateString()));
+      for (const c of m.credits || []) {
+        const line = el('p', c.label + ' · ' + money(c.amount_cents) + (c.remaining_cents !== c.amount_cents ? ' (' + money(c.remaining_cents) + ' left)' : '') + ' · ' + (c.source === 'backcredit' ? 'back-credit · ' : c.source === 'owner' ? 'given by you · ' : '') + 'expires ' + new Date(c.expires_at).toLocaleDateString());
+        if (c.source === 'owner' && !Number(c.used_cents)) {
+          const rm = el('button', 'Remove', 'secondary'); rm.type = 'button'; rm.style.marginLeft = '8px'; rm.style.minHeight = '32px'; rm.style.padding = '4px 12px';
+          rm.onclick = () => action(async () => {
+            if (!confirm('Remove ' + money(c.amount_cents) + ' credit from ' + m.callsign + '? They are not notified.')) return;
+            await read(client.rpc('gac_owner_remove_credit', {p_credit: c.id}));
+            await load(); status('Removed ' + money(c.amount_cents) + ' credit from ' + m.callsign + '.');
+          });
+          line.append(rm);
+        }
+        d.append(line);
+      }
       box.append(d);
     }
   }
@@ -128,9 +153,28 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
     await load(); status(turnOn ? 'Rewards are on.' : 'Automatic rewards paused. Credit already earned still works.');
   });
   $('rwaFind').oninput = renderMembers;
+  function renderPeople() {
+    const sel = $('rwaGiveMember'), keep = sel.value, q = ($('rwaGiveFind').value || '').trim().toLowerCase(); sel.replaceChildren();
+    const matches = people.filter(m => m.status === 'active' && (!q || (m.callsign + ' ' + (m.full_name || '') + ' ' + (m.contact_email || '')).toLowerCase().includes(q))).sort((a, b) => String(a.callsign).localeCompare(String(b.callsign)));
+    const ph = el('option', q ? (matches.length ? matches.length + ' match' + (matches.length === 1 ? '' : 'es') + ' · choose one' : 'No members match') : 'Choose a member'); ph.value = ''; sel.append(ph);
+    for (const m of matches) { const o = el('option', m.callsign + (m.full_name ? ' · ' + m.full_name : '')); o.value = m.user_id; sel.append(o); }
+    sel.value = matches.some(m => m.user_id === keep) ? keep : matches.length === 1 ? matches[0].user_id : '';
+  }
+  $('rwaGiveFind').oninput = renderPeople;
+  $('rwaGive').onsubmit = e => { e.preventDefault(); action(async () => {
+    const who = people.find(m => m.user_id === $('rwaGiveMember').value);
+    if (!who) throw Error('Choose a member.');
+    const cents = Math.round(Number($('rwaGiveAmount').value) * 100), reason = $('rwaGiveReason').value.trim();
+    if (!(cents >= 1)) throw Error('Enter an amount.');
+    if (!confirm('Give ' + money(cents) + ' GAC credit to ' + who.callsign + (reason ? ' for "' + reason + '"' : '') + '? They get a notification.')) return;
+    await read(client.rpc('gac_owner_give_credit', {p_user: who.user_id, p_cents: cents, p_reason: reason}));
+    $('rwaGiveAmount').value = ''; $('rwaGiveReason').value = ''; $('rwaGiveFind').value = ''; renderPeople();
+    await load(); status('Gave ' + money(cents) + ' GAC credit to ' + who.callsign + '.');
+  }); };
   return {
     sync(isOwner) { owner = isOwner; if (owner) return load(); },
+    setMembers(list) { people = Array.isArray(list) ? list : []; renderPeople(); },
     load,
-    clear() { owner = false; settings = null; members = []; back = []; $('rwaMembers').replaceChildren(); $('rwaBack').replaceChildren(); }
+    clear() { owner = false; settings = null; members = []; back = []; people = []; renderPeople(); $('rwaMembers').replaceChildren(); $('rwaBack').replaceChildren(); }
   };
 }
