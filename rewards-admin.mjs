@@ -1,10 +1,13 @@
-// Owner: Members & Messages > Rank rewards & credit.
-// Edit reward amounts, review back-credit before it is granted, turn rewards on/off, and see each member's credit.
+// Owner: Members & Messages > Rank rewards & credit, in three tabs:
+//   Settings      – rewards on/pause, rank requirements, reward amounts, GAC Legend streak, expiry
+//   Give credit   – add credit to one member
+//   Member credit – each member's balance and credit history (remove unused gifts)
+import {mountSimpleTabs} from './simple-tabs.mjs?v=7-fit';
 export function mountRewardsAdmin({client, addAdmin, action, status}) {
   const panel = addAdmin('rewards', 'Rank rewards & credit', `<div class="card rwa">
 <style>
 .rwa h2{margin-top:0}.rwa h3{margin:22px 0 8px}
-.rwa-state{padding:10px 12px;border-radius:10px;border:1px solid #485c4c;margin:8px 0 14px;font-weight:700}
+.rwa-state{padding:10px 12px;border-radius:10px;border:1px solid #485c4c;margin:0 0 10px;font-weight:700}
 .rwa-state[data-on=true]{border-color:#86b495;background:#13251a}.rwa-state[data-on=false]{border-color:#b27b58;background:#241810}
 .rwa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .rwa-grid label{display:grid;gap:4px;margin:0;font-size:13px}.rwa-grid input{width:100%;box-sizing:border-box;margin:0}
@@ -17,7 +20,10 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
 @media(max-width:520px){.rwa-grid{grid-template-columns:1fr}}
 </style>
 <h2>Rank rewards &amp; credit</h2>
+<div id="rwaTabs">
+<div id="rwaTabSettings">
 <div id="rwaState" class="rwa-state"></div>
+<button id="rwaToggle" type="button" class="secondary"></button>
 <form id="rwaForm">
 <h3>Rank requirements</h3>
 <p class="small">Finished main collections needed for each rank (minis, tests and free groups never count). This changes ranks site-wide right away: online bar, recognition wheel, My profile and rewards. Missed-collection drop rules stay the same.</p>
@@ -47,11 +53,8 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
 </div>
 <button type="submit">Save rank &amp; reward settings</button>
 </form>
-<h3>Back-credit for members who already ranked up</h3>
-<p class="small">Nothing is credited until you approve. Expiry starts the day you approve. Approving also turns rewards on, so new rank-ups and GAC Legend streaks are credited automatically when each main collection is recognized.</p>
-<div id="rwaBack"></div>
-<button id="rwaApprove" type="button">Approve back-credit &amp; turn on rewards</button>
-<button id="rwaToggle" type="button" class="secondary"></button>
+</div>
+<div id="rwaTabGive">
 <h3>Give credit to a member</h3>
 <p class="small">Adds GAC credit to one member's account and sends them a notification. It works like rank credit: logo numbers only, turned on at checkout, and it expires on the same schedule.</p>
 <form id="rwaGive">
@@ -65,21 +68,26 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
 </div>
 <button type="submit">Give credit</button>
 </form>
+</div>
+<div id="rwaTabMembers">
 <h3>Member credit</h3>
 <input id="rwaFind" type="search" placeholder="Find a member" aria-label="Find a member's credit">
 <div id="rwaMembers"></div>
+</div>
+</div>
 </div>`);
   const $ = id => panel.querySelector('#' + id);
+  mountSimpleTabs({panel: $('rwaTabs'), tabs: [['settings', 'Settings', [$('rwaTabSettings')]], ['give', 'Give credit', [$('rwaTabGive')]], ['members', 'Member credit', [$('rwaTabMembers')]]]});
   const read = async q => { const {data, error} = await q; if (error) throw error; return data; };
   const money = c => new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format((Number(c) || 0) / 100);
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-  let owner = false, settings = null, members = [], back = [], people = [];
+  let owner = false, settings = null, members = [], people = [];
 
   function renderState() {
     const on = !!settings?.enabled;
     $('rwaState').dataset.on = String(on);
-    $('rwaState').textContent = on ? 'REWARDS ON · credit is granted automatically at each main collection recognition' : 'REWARDS OFF · nothing is granted until you approve back-credit below';
-    $('rwaToggle').textContent = on ? 'Pause automatic rewards' : 'Turn on rewards without back-credit';
+    $('rwaState').textContent = on ? 'REWARDS ON · credit is granted automatically at each main collection recognition' : 'REWARDS PAUSED · no new rank or streak credit is granted';
+    $('rwaToggle').textContent = on ? 'Pause automatic rewards' : 'Turn rewards back on';
     const r = settings?.rank_cents || [];
     ['rwaR1', 'rwaR2', 'rwaR3', 'rwaR4'].forEach((id, i) => { $(id).value = r[i] ? (r[i] / 100).toFixed(2) : ''; });
     const t = settings?.rank_thresholds || [];
@@ -87,18 +95,6 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
     $('rwaStreakCents').value = settings ? (settings.streak_cents / 100).toFixed(2) : '';
     $('rwaStreakEvery').value = settings?.streak_every || '';
     $('rwaExpiry').value = settings?.expiry_months || '';
-  }
-  function renderBack() {
-    const box = $('rwaBack'); box.replaceChildren();
-    if (!back.length) { box.append(el('p', 'No back-credit is waiting. Everyone who ranked up has been credited.', 'small')); $('rwaApprove').hidden = !!settings?.enabled; return; }
-    $('rwaApprove').hidden = false;
-    for (const b of back) {
-      const row = el('div', null, 'rwa-row');
-      row.append(el('strong', b.callsign), el('b', money(b.amount_cents)),
-        el('small', (b.rewards || []).join(' + ') + ' · highest ' + b.peak_label + ' · now ' + b.current_label + (b.master_run ? ' · GAC Legend run ' + b.master_run : '')));
-      box.append(row);
-    }
-    box.append(el('p', back.length + ' member' + (back.length === 1 ? '' : 's') + ' · ' + money(back.reduce((s, b) => s + b.amount_cents, 0)) + ' total', 'rwa-total'));
   }
   function renderMembers() {
     const box = $('rwaMembers'), q = ($('rwaFind').value || '').trim().toLowerCase(); box.replaceChildren();
@@ -126,10 +122,10 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
   }
   async function load() {
     if (!owner) return;
-    const [s, b, m] = await Promise.all([read(client.rpc('gac_owner_reward_settings')), read(client.rpc('gac_owner_backcredit_preview')), read(client.rpc('gac_owner_member_credits'))]);
+    const [s, m] = await Promise.all([read(client.rpc('gac_owner_reward_settings')), read(client.rpc('gac_owner_member_credits'))]);
     if (!owner) return;
-    settings = s; back = b || []; members = m || [];
-    renderState(); renderBack(); renderMembers();
+    settings = s; members = m || [];
+    renderState(); renderMembers();
   }
   const cents = id => Math.round(Number($(id).value) * 100);
   $('rwaForm').onsubmit = e => { e.preventDefault(); action(async () => {
@@ -140,15 +136,9 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
     settings = await read(client.rpc('gac_owner_save_reward_settings', {p_rank_cents: ['rwaR1', 'rwaR2', 'rwaR3', 'rwaR4'].map(cents), p_rank_thresholds: thresholds, p_streak_every: Number($('rwaStreakEvery').value), p_streak_cents: cents('rwaStreakCents'), p_expiry_months: Number($('rwaExpiry').value)}));
     await load(); status('Rank and reward settings saved.');
   }); };
-  $('rwaApprove').onclick = () => action(async () => {
-    const total = back.reduce((s, b) => s + b.amount_cents, 0);
-    if (!confirm('Credit ' + money(total) + ' to ' + back.length + ' member' + (back.length === 1 ? '' : 's') + ' and turn on automatic rewards? Each member gets a push notification.')) return;
-    const r = await read(client.rpc('gac_owner_approve_backcredit'));
-    await load(); status('Back-credit approved: ' + r.granted + ' reward' + (r.granted === 1 ? '' : 's') + ' · ' + money(r.amount_cents) + '. Rewards are on.');
-  });
   $('rwaToggle').onclick = () => action(async () => {
     const turnOn = !settings?.enabled;
-    if (turnOn && back.length && !confirm('Members who already ranked up have not been back-credited. Turning rewards on now credits them automatically at the next main collection recognition. Continue?')) return;
+    if (!turnOn && !confirm('Pause automatic rewards? Members keep the credit they have. No new rank or streak credit is granted until you turn rewards back on.')) return;
     settings = await read(client.rpc('gac_owner_set_rewards_enabled', {p_enabled: turnOn}));
     await load(); status(turnOn ? 'Rewards are on.' : 'Automatic rewards paused. Credit already earned still works.');
   });
@@ -175,6 +165,6 @@ export function mountRewardsAdmin({client, addAdmin, action, status}) {
     sync(isOwner) { owner = isOwner; if (owner) return load(); },
     setMembers(list) { people = Array.isArray(list) ? list : []; renderPeople(); },
     load,
-    clear() { owner = false; settings = null; members = []; back = []; people = []; renderPeople(); $('rwaMembers').replaceChildren(); $('rwaBack').replaceChildren(); }
+    clear() { owner = false; settings = null; members = []; people = []; renderPeople(); $('rwaMembers').replaceChildren(); }
   };
 }
