@@ -1,0 +1,48 @@
+// Order emails for physical orders only (store merchandise and firearms). Digital logos never use this file.
+const SITE = 'https://gacfirearms.com';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const usd = c => '$' + (Number(c || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const httpsUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
+const F = "font-family:Arial,Helvetica,sans-serif;";
+
+const row = (a, b, strong) => `<tr><td style="${F}padding:5px 0;font-size:${strong ? 17 : 15}px;color:${strong ? '#f4f4f2' : '#b3beb6'};${strong ? 'font-weight:bold;border-top:1px solid #35473b;padding-top:12px;' : ''}">${esc(a)}</td><td align="right" style="${F}padding:5px 0;font-size:${strong ? 17 : 15}px;color:#f4f4f2;${strong ? 'font-weight:bold;border-top:1px solid #35473b;padding-top:12px;' : ''}">${esc(b)}</td></tr>`;
+const table = rows => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`;
+const box = (title, inner) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr><td bgcolor="#111915" style="background:#111915;border:1px solid #35473b;border-radius:12px;padding:16px 18px;"><div style="${F}font-size:14px;font-weight:bold;color:#f3d98f;margin:0 0 8px;">${esc(title)}</div>${inner}</td></tr></table>`;
+const text = s => `<div style="${F}font-size:15px;line-height:1.5;color:#f4f4f2;">${s}</div>`;
+
+function steps(labels, at) {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr>${labels.map((l, i) => `<td width="${100 / labels.length}%" valign="top" style="padding:0 3px;"><div style="height:5px;border-radius:3px;background:${i <= at ? '#b5c5a4' : '#35473b'};font-size:0;line-height:0;">&nbsp;</div><div style="${F}font-size:13px;padding-top:7px;color:${i <= at ? '#f4f4f2' : '#94a098'};${i === at ? 'font-weight:bold;' : ''}">${esc(l)}</div></td>`).join('')}</tr></table>`;
+}
+const button = (label, url) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr><td align="center" bgcolor="#c3d4b1" style="border-radius:6px;border:1px solid #e1ecd6;"><a href="${esc(url)}" style="${F}display:block;padding:15px 20px;font-size:16px;font-weight:bold;color:#0d130f;text-decoration:none;">${esc(label)}</a></td></tr></table>`;
+
+function shell({ preheader, heading, intro, body }) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(heading)}</title></head><body style="margin:0;padding:0;background:#0b0e0d;"><div style="display:none;max-height:0;overflow:hidden;">${esc(preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0b0e0d"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#0b0e0d;"><tr><td align="center" bgcolor="#000000" style="padding:0;border-bottom:1px solid #35473b;"><a href="${SITE}" style="display:inline-block;text-decoration:none;"><img src="${SITE}/assets/gac-share-1200x630.jpg" width="260" alt="Gassett Arms Company" style="display:block;border:0;width:260px;height:auto;color:#ffffff;"></a></td></tr><tr><td style="padding:28px 24px 8px;"><h1 style="${F}margin:0 0 10px;font-size:28px;line-height:1.2;letter-spacing:-.5px;color:#b5c5a4;">${esc(heading)}</h1><p style="${F}margin:0 0 24px;font-size:16px;line-height:1.55;color:#d0d8d2;">${esc(intro)}</p>${body}</td></tr><tr><td style="${F}padding:18px 24px 28px;border-top:1px solid #35473b;font-size:14px;line-height:1.55;color:#b3beb6;">Questions about your order? Just reply to this email and it comes straight to us.<br><br>Gassett Arms Company<br><a href="${SITE}" style="color:#f3d98f;">gacfirearms.com</a></td></tr></table></td></tr></table></body></html>`;
+}
+
+const itemRows = o => (o.items || []).map(i => row(`${i.name}${i.size && !/^(one size|n\/?a|default)$/i.test(i.size) ? ' (' + i.size + ')' : ''} × ${i.quantity}`, usd(i.unit_cents * i.quantity))).join('');
+const totals = o => (o.transfer_method === 'local_pickup' ? '' : row('Shipping', o.shipping_cents ? usd(o.shipping_cents) : 'Free')) + row('Tax', usd(o.tax_cents)) + row('Total', usd(o.total_cents), true);
+const address = a => [a?.name, a?.address1, a?.address2, [a?.city, [a?.state, a?.postal_code].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).map(esc).join('<br>');
+const tracking = o => box('Tracking', text(`${esc(o.carrier || 'Carrier')}<br>${esc(o.tracking_number)}`));
+const track = o => httpsUrl(o.tracking_url) && o.tracking_number ? button('Track your package', o.tracking_url) : '';
+
+const STORE = ['Confirmed', 'Shipped', 'Delivered'];
+const GUN = ['Received', 'Approved', 'Shipped', 'At your FFL'];
+
+// kind + order -> { subject, html }. An unknown kind throws so nothing half-built is ever sent.
+export function orderEmail(kind, o) {
+  const ref = o.reference, make = (subject, s) => ({ subject, html: shell(s) });
+  const pickup = o.transfer_method === 'local_pickup';
+  const ffl = () => box(pickup ? 'Pickup' : 'Receiving FFL', text(pickup ? 'In person at Gassett Arms Company, by appointment' : [o.destination_ffl_name, [o.destination_ffl_city, o.destination_ffl_state].filter(Boolean).join(', '), o.destination_ffl_phone].filter(Boolean).map(esc).join('<br>')));
+  const gunSteps = at => steps(pickup ? ['Received', 'Approved', 'Picked up'] : GUN, at);
+  switch (kind) {
+    case 'store_confirmed': return make(`Order confirmed: ${ref}`, { preheader: 'We have your order and your payment went through.', heading: 'Thanks for your order', intro: 'We appreciate your business. Your payment went through, and we’ll email you again as soon as it ships.', body: steps(STORE, 0) + box(`Order ${ref}`, table(itemRows(o) + totals(o))) + (address(o.shipping_address) ? box('Shipping to', text(address(o.shipping_address))) : '') });
+    case 'store_shipped': return make(`Your order shipped: ${ref}`, { preheader: 'Your package is on the way.', heading: 'Your order is on the way', intro: 'Thank you for your order. It has shipped, and tracking can take a day to show its first update.', body: steps(STORE, 1) + track(o) + (o.tracking_number ? tracking(o) : '') + box(`Order ${ref}`, table(itemRows(o))) });
+    case 'store_delivered': return make(`Your order was delivered: ${ref}`, { preheader: 'Your package was delivered.', heading: 'Your order was delivered', intro: 'Thank you for ordering from Gassett Arms Company. If you can’t find the package or something isn’t right, reply to this email and we’ll help.', body: steps(STORE, 2) + box(`Order ${ref}`, table(itemRows(o))) });
+    case 'firearm_received': return make(`We received your firearm order: ${ref}`, { preheader: 'Your card has not been charged yet.', heading: 'Thanks for your order', intro: `We’ve received it. Your card is authorized but not charged. We’ll ${pickup ? 'review your order' : 'verify your receiving FFL and review your order'}, then email you when it’s approved.`, body: gunSteps(0) + box(`Order ${ref}`, table(row(o.firearm_name, usd(o.firearm_price_cents)) + totals(o))) + ffl() });
+    case 'firearm_approved': return make(`Your firearm order is approved: ${ref}`, { preheader: 'Your order is approved and your card was charged.', heading: 'Your order is approved', intro: pickup ? 'Thank you for your order. Your card has been charged. Sign in and book an appointment to pick up your firearm. Bring a valid government-issued photo ID with your current address. A background check is part of the transfer.' : 'Thank you for your order. Your card has been charged and we’re getting your firearm ready to ship to your FFL. We’ll email you the tracking when it leaves.', body: gunSteps(1) + (pickup ? button('Schedule your pickup', SITE + '/account.html#appointments') : '') + box(`Order ${ref}`, table(row(o.firearm_name, usd(o.firearm_price_cents)) + totals(o))) + ffl() });
+    case 'firearm_denied': return make(`Update on your firearm order: ${ref}`, { preheader: 'Your card was not charged.', heading: 'We couldn’t approve this order', intro: 'Thank you for your order. We’re sorry, but we aren’t able to complete it. Your card was not charged. Your bank may take a few days to clear the pending authorization.', body: box(`Order ${ref}`, table(row(o.firearm_name, usd(o.firearm_price_cents)))) + `<p style="${F}margin:0 0 20px;font-size:15px;line-height:1.55;color:#d0d8d2;">Reply to this email if you’d like to talk it over.</p>` });
+    case 'firearm_shipped': return make(`Your firearm shipped to your FFL: ${ref}`, { preheader: 'It’s on the way to your FFL.', heading: 'On the way to your FFL', intro: 'Thank you for your order. Your firearm has shipped to the dealer below. We’ll email you again when it arrives.', body: gunSteps(2) + track(o) + (o.tracking_number ? tracking(o) : '') + ffl() + box(`Order ${ref}`, table(row(o.firearm_name, ''))) });
+    case 'firearm_delivered': return make(`Your firearm arrived at your FFL: ${ref}`, { preheader: 'Contact your FFL to set up your transfer.', heading: 'It arrived at your FFL', intro: 'Thank you for your order. Contact the dealer below to arrange your transfer.', body: gunSteps(3) + ffl() + box(`Order ${ref}`, table(row(o.firearm_name, ''))) });
+  }
+  throw new Error('Unknown order email: ' + kind);
+}
