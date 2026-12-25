@@ -3,7 +3,7 @@ export const ADMIN_SECTIONS=[
  {id:'attention',label:'Needs attention',panels:[['attention','Needs attention'],['payments','Payments']]},
  {id:'collections',label:'Collections & Recognition',panels:[['collections','Groups & wheel'],['numberHolds','Numbers, holds & assignments'],['purchaseLogo','Purchase logos'],['wallpaper','Recognition wallpaper'],['recognitions','Recognition history']]},
  {id:'firearms',label:'Firearms & Compliance',panels:[['firearm-checkout','ATF dealer list'],['firearms','Firearm inventory'],['fastbound','FastBound connection']]},
- {id:'orders',label:'Orders & Shipping',panels:[['storeOrders','Merchandise & firearm orders']]},
+ {id:'orders',label:'Orders & Shipping',panels:[['storeOrders','Merchandise & firearm orders'],['receipts','Sales receipts']]},
  {id:'members',label:'Members & Messages',panels:[['messages','Messages, announcements & welcome'],['appointments','Appointments'],['members','Manage members'],['rewards','Rank rewards & credit']]},
  {id:'products',label:'Products & Inventory',panels:[['merch','Products & inventory']]},
  {id:'settings',label:'Settings',panels:[['rules','Enrollment requirements'],['pushSubscribers','Push notifications']]}
