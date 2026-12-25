@@ -5,7 +5,8 @@ import { orderEmail } from "./order-emails.mjs";
 // Called each minute by pg_cron only when something is due. The database decides who receives each email:
 // in test mode every email goes to the owner's test address, never to a customer.
 const ONESIGNAL_APP_ID = "ea15f827-d569-4965-91b9-dec69c6de251";
-const FROM = "sales@gacfirearms.com";
+const FROM = "sales@mail.gacfirearms.com"; // OneSignal sending domain (verified)
+const REPLY_TO = "sales@gacfirearms.com"; // customer replies land in the regular sales inbox
 
 Deno.serve(async (req: Request) => {
   const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
@@ -48,7 +49,7 @@ Deno.serve(async (req: Request) => {
           email_body: mail.html,
           email_from_name: "Gassett Arms Company",
           email_from_address: FROM,
-          email_reply_to_address: FROM,
+          email_reply_to_address: REPLY_TO,
           include_unsubscribed: true,
           disable_email_click_tracking: true,
           idempotency_key: row.queue_id, // a retry can never send the same email twice
