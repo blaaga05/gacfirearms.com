@@ -1,6 +1,7 @@
 import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-reference';
+import {mountOwnerReceipts} from './owner-receipts.mjs?v=20261224-receipts';
 import {mountOwnerHeader} from './owner-header.mjs?v=20261215-autoclick';
-import {mountAdminNavigation} from './admin-navigation.mjs?v=20261221-rewards1';
+import {mountAdminNavigation} from './admin-navigation.mjs?v=20261224-receipts';
 import {mountMerchAdmin} from './merch-admin.mjs?v=20261219-photos-specs';
 import {mountFirearmAdmin} from './firearm-admin.mjs?v=20261214-blocked1';
 import {mountFirearmCheckoutAdmin} from './firearm-checkout-admin.mjs?v=20261213-switch';
@@ -427,7 +428,7 @@ $('saveMiniMain').onclick=()=>action(async()=>{if(!owner||!active)throw Error('C
  {const fcCard=document.getElementById('fcOrders')?.closest('.card'),h=fcCard?.querySelector('h2');if(h)h.textContent='Firearm orders';const so=adminPanels.storeOrders;if(fcCard){so.append(fcCard);fcCard.id='soFirearms';}const tabs=mountSimpleTabs({panel:so,tabs:[['merch','Merchandise',[so.querySelector('#soMerch')]],['firearms','Firearms',[fcCard].filter(Boolean)],['reviews','Payment reviews',[so.querySelector('#soReviews')]]],openEvent:'gac:orders-open-firearms',openKey:'firearms'});}
  {const spinCheck=mountSpinCheck({client,action,getGroup:()=>collections.find(c=>c.id===$('ownerGroup').value)});$('ownerGroup').addEventListener('change',()=>spinCheck.reset());mountCollectionTabs({panel:adminPanels.collections,$,scheduleTop:[spinCheck.el]});}
  {const pp=adminPanels.pushSubscribers;mountSimpleTabs({panel:pp,tabs:[['you','Alerts to you',[pp.querySelector('#pushTabYou')]],['members','Alerts to members',[pp.querySelector('#pushTabMembers')]],['subs','Subscribers',[pp.querySelector('#pushTabSubs')]]]});}
- rewardsAdmin=mountRewardsAdmin({client,addAdmin,action,status});adminNavigation=mountAdminNavigation({admin,nav:adminNav,menu:ownerMenuItems,panels:adminPanels,onSelect:key=>{show('admin');showAdmin(key);}})
+ rewardsAdmin=mountRewardsAdmin({client,addAdmin,action,status});mountOwnerReceipts({client,addAdmin,action,status});adminNavigation=mountAdminNavigation({admin,nav:adminNav,menu:ownerMenuItems,panels:adminPanels,onSelect:key=>{show('admin');showAdmin(key);}})
  for(const x of admin.querySelectorAll('[data-copy]'))delete x.dataset.copy;
  showAdmin(ownerPanel);
  showAdmin(ownerPanel);
