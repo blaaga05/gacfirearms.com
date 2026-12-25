@@ -11,7 +11,7 @@ const toCents = v => { const n = Number(String(v ?? '').replace(/[$,\s]/g, ''));
 const store = { get(k) { try { return localStorage.getItem(k) } catch { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch { } } };
 
 // Printable receipt (white paper, black text). Also used for the on-screen preview.
-export function receiptHtml(r, { logo = '/assets/gac-logo-banner.png' } = {}) {
+export function receiptHtml(r, { logo = '/assets/gac-receipt-logo.webp' } = {}) {
   const rows = (r.items || []).map(i => `<tr><td>${esc(i.name)}</td><td class="n">${Number(i.quantity)}</td><td class="n">${usd(i.unit_cents)}</td><td class="n">${usd(i.unit_cents * i.quantity)}</td></tr>`).join('');
   const sums = (r.tax_cents ? `<tr><td colspan="3">Subtotal</td><td class="n">${usd(r.subtotal_cents)}</td></tr><tr><td colspan="3">Sales tax (${pct(r.tax_bps)})</td><td class="n">${usd(r.tax_cents)}</td></tr>` : '') + `<tr class="t"><td colspan="3">Total</td><td class="n">${usd(r.total_cents)}</td></tr>`;
   return `<div class="rcpt"><div class="rh"><img src="${esc(logo)}" alt="Gassett Arms Company"><div><b>Gassett Arms Company</b><br>gacfirearms.com · sales@gacfirearms.com</div></div>
@@ -21,7 +21,7 @@ ${r.customer_name || r.customer_email ? `<div class="rc"><span>Customer</span>${
 ${r.note ? `<p class="rn">${esc(r.note)}</p>` : ''}<p class="rt">Thank you for your business.</p></div>`;
 }
 export const RECEIPT_CSS = `.rcpt{font:14px/1.45 Arial,Helvetica,sans-serif;color:#111;background:#fff;max-width:640px;margin:0 auto;padding:24px}
-.rcpt .rh{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:2px solid #111}.rcpt .rh img{width:150px;height:auto;background:#000;border-radius:4px;display:block}
+.rcpt .rh{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:2px solid #111}.rcpt .rh img{width:170px;height:auto;background:#000;border-radius:4px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rcpt .rm{display:flex;gap:28px;flex-wrap:wrap;margin:16px 0}.rcpt .rm span,.rcpt .rc span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#555}
 .rcpt .rc{margin:0 0 14px}.rcpt table{width:100%;border-collapse:collapse}.rcpt th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #111;padding:6px 4px}
 .rcpt td{padding:7px 4px;border-bottom:1px solid #ddd;vertical-align:top}.rcpt .n{text-align:right;white-space:nowrap}.rcpt tfoot td{border-bottom:0}.rcpt tr.t td{font-weight:700;font-size:16px;border-top:2px solid #111}
@@ -94,7 +94,7 @@ ${RECEIPT_CSS}
 
   function print(r) {
     const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
-    f.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(r.reference)}</title><style>@page{margin:14mm}body{margin:0;background:#fff}${RECEIPT_CSS}</style></head><body>${receiptHtml(r, { logo: new URL('/assets/gac-logo-banner.png', location.href).href })}</body></html>`;
+    f.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(r.reference)}</title><style>@page{margin:14mm}body{margin:0;background:#fff}${RECEIPT_CSS}</style></head><body>${receiptHtml(r, { logo: new URL('/assets/gac-receipt-logo.webp', location.href).href })}</body></html>`;
     f.onload = () => { const w = f.contentWindow, img = f.contentDocument.querySelector('img'); const go = () => { try { w.focus(); w.print(); } finally { setTimeout(() => f.remove(), 60000); } }; if (img && !img.complete) { img.onload = img.onerror = go; } else go(); };
     document.body.append(f);
   }
