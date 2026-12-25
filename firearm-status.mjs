@@ -5,7 +5,7 @@ const invoice = new URLSearchParams(location.search).get("invoice") || "";
 let access = ""; try { access = localStorage.getItem("gac-firearm-order-" + invoice) || ""; } catch { /* ignore */ }
 const say = (title, text, cls) => { $("title").textContent = title; const b = $("body"); b.replaceChildren(); const p = document.createElement("p"); p.textContent = text; if (cls) p.className = cls; b.append(p); };
 function show(o) {
-  $("order").textContent = "Order number " + o.invoice + " · " + o.firearm + " · " + money(o.total_cents);
+  $("order").textContent = "Order number " + (o.reference || o.invoice) + " · " + o.firearm + " · " + money(o.total_cents);
   $("next").hidden = !["authorized_pending_review", "capture_processing"].includes(o.status);
   const ffl = o.transfer_method === "destination_ffl" ? " Ships to: " + o.ffl_name + ", " + o.ffl_city + ", " + o.ffl_state + "." : " Local pickup at Gassett Arms.";
   const map = {

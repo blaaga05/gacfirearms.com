@@ -1,5 +1,5 @@
 import {trackingLink} from './tracking-link.mjs?v=1';
-import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-reference';
+import {formatOrderReference} from './order-reference.mjs?v=20261225-codes';
 const money=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
 const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e};
 const STATUS_LABELS={pending_fulfillment:"Paid · awaiting fulfillment",processing:"Processing",shipped:"Shipped",delivered:"Delivered",cancelled:"Cancelled"};
