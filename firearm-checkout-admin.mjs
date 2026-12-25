@@ -19,7 +19,7 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, on
 
   function orderCard(o) {
     const card = el("div", undefined, "card"); card.style.margin = "12px 0";
-    card.append(el("strong", o.firearm_name + " · " + money(o.total_cents)), el("p", (LABEL[o.status] || o.status) + " · " + o.invoice_number, "meta"));
+    card.append(el("strong", o.firearm_name + " · " + money(o.total_cents)), el("p", (LABEL[o.status] || o.status) + " · " + (o.reference_code || o.invoice_number), "meta"));
     card.append(el("p", "Buyer: " + o.buyer_name + " · " + o.buyer_email + " · " + o.buyer_phone + " · lives in " + o.residence_state));
     if (o.transfer_method === "destination_ffl") {
       const ok = o.ffl_review_status === "verified";
@@ -72,7 +72,7 @@ export function mountFirearmCheckoutAdmin({ client, addAdmin, action, status, on
       const fold = el("details"); fold.style.margin = "16px 0"; fold.append(el("summary", "Finished (" + done.length + ")"));
       for (const o of done) {
         const row = el("details"); row.style.cssText = "margin:8px 0;padding-left:12px";
-        row.append(el("summary", (LABEL[o.status] || o.status) + " · " + money(o.total_cents) + " · " + o.invoice_number));
+        row.append(el("summary", (LABEL[o.status] || o.status) + " · " + money(o.total_cents) + " · " + (o.reference_code || o.invoice_number)));
         row.append(orderCard(o)); fold.append(row);
       }
       list.append(fold);
