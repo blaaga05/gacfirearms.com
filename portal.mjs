@@ -1,5 +1,5 @@
 import {formatOrderReference} from './order-reference.mjs?v=20261028-ak-reference';
-import {mountOwnerReceipts} from './owner-receipts.mjs?v=20261224-receipts-logo';
+import {mountOwnerReceipts} from './owner-receipts.mjs?v=20261224-receipts-logo2';
 import {mountOwnerHeader} from './owner-header.mjs?v=20261215-autoclick';
 import {mountAdminNavigation} from './admin-navigation.mjs?v=20261224-receipts';
 import {mountMerchAdmin} from './merch-admin.mjs?v=20261219-photos-specs';
