@@ -21,7 +21,7 @@ ${r.customer_name || r.customer_email ? `<div class="rc"><span>Customer</span>${
 ${r.note ? `<p class="rn">${esc(r.note)}</p>` : ''}<p class="rt">Thank you for your business.</p></div>`;
 }
 export const RECEIPT_CSS = `.rcpt{font:14px/1.45 Arial,Helvetica,sans-serif;color:#111;background:#fff;max-width:640px;margin:0 auto;padding:24px}
-.rcpt .rh{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:2px solid #111}.rcpt .rh img{width:170px;height:auto;background:#000;border-radius:4px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rcpt .rh{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:2px solid #111}.rcpt .rh img{width:170px;height:auto;display:block}
 .rcpt .rm{display:flex;gap:28px;flex-wrap:wrap;margin:16px 0}.rcpt .rm span,.rcpt .rc span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#555}
 .rcpt .rc{margin:0 0 14px}.rcpt table{width:100%;border-collapse:collapse}.rcpt th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #111;padding:6px 4px}
 .rcpt td{padding:7px 4px;border-bottom:1px solid #ddd;vertical-align:top}.rcpt .n{text-align:right;white-space:nowrap}.rcpt tfoot td{border-bottom:0}.rcpt tr.t td{font-weight:700;font-size:16px;border-top:2px solid #111}
