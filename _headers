@@ -1,3 +1,17 @@
 # Keep the sandbox / preview copies (*.pages.dev) out of search results. gacfirearms.com is unaffected.
 https://:project.pages.dev/*
   X-Robots-Tag: noindex
+
+# Security headers for every page and file.
+# - No other website may show these pages inside a frame (stops "clickjacking"). The site never frames itself
+#   by URL, and Authorize.net checkout is a full-page redirect, so nothing legitimate is affected.
+# - Browsers must not guess file types, and only send the site name (not full page addresses) to other sites.
+# - Camera, microphone, location and payment-request browser features are switched off; the site doesn't use them.
+# - Browsers remember to always use HTTPS for a year.
+/*
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000
