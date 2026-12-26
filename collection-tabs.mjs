@@ -1,13 +1,13 @@
 // Re-organizes the owner "Collections & wheel" page into tabs by MOVING the existing
 // controls (all element ids stay the same, so the existing save/load code keeps working).
-const BASICS = ["title", "status", "details", "pin", "artwork"];
+const BASICS = ["title", "status", "prizes", "details", "pin", "artwork"];
 const SCHEDULE = ["release", "recognition", "freeSpots", "advanced"];
 const WHEEL = ["holds", "spins", "rpm", "duration", "power", "idle", "auto", "refresh", "draw"];
 const KEY = {
   ownerGroup: "top", editGroupTitle: "title", editReleaseTime: "release", wheelSchedule: "recognition", wheelState: "status",
   editFreeSpotLimitWrap: "freeSpots", groupDetails: "details", wheelTest: "advanced", pinCurrentCollection: "pin", featuredCollectionStatus: "pin",
   uploadArt: "artwork", saveArt: "artwork", artworkStatus: "artwork", ownerArtPreview: "artwork", ownerGroupSummary: "artwork",
-  holdMinutes: "holds", spinCount: "spins", spinPause: "spins", rpm: "rpm", duration: "duration", power: "power", idle: "idle", automatic: "auto",
+  holdMinutes: "holds", spinCount: "prizes", spinPause: "spins", rpm: "rpm", duration: "duration", power: "power", idle: "idle", automatic: "auto",
   ownerRefreshWheel: "refresh", ownerDraw: "draw", saveAndComposePush: "footer", saveReleaseTime: "hide", releaseTimeSaveStatus: "hide", saveGroupTitle: "hide"
 };
 function keyOf(node) {
