@@ -23,7 +23,7 @@
     <section id="firearmProducts" class="grid" aria-live="polite"><p class="empty">Loading firearms…</p></section>
   </main>
   <dialog id="firearmPhotoViewer" class="photo-viewer" aria-label="Larger firearm photo"><button id="closePhotoViewer" class="photo-close" type="button" autofocus>Close photo</button><img id="firearmPhotoLarge" alt=""></dialog>
-  <footer>© Gassett Arms Company LLC · Every firearm order is reviewed individually.</footer>
+  <footer>© Gassett Arms Company LLC · Every firearm order is reviewed individually.<nav class="policy-links" aria-label="Policies" style="grid-column:1/-1;width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin-top:8px;font-size:14px"><a href="/transfers">Transfers</a><a href="/policies#shipping">Shipping</a><a href="/policies#returns">Returns &amp; refunds</a><a href="/policies#privacy">Privacy</a><a href="/policies#terms">Terms</a></nav></footer>
   <script type="module" src="firearms-store.mjs?v=20261213-env"></script>
 <script>(()=>{const badge=document.getElementById('firearmsCartCount'),link=document.getElementById('firearmsCartLink');function refresh(){let n=0;try{n=JSON.parse(localStorage.getItem('gac-merch-cart-v1')||'[]').reduce((sum,item)=>sum+Math.max(0,Number(item.quantity)||0),0)}catch{}badge.textContent=String(n);badge.hidden=n<1;link.setAttribute('aria-label',n?('Go to merchandise and cart, '+n+' items'):'Go to merchandise and cart')}refresh();addEventListener('storage',refresh)})();</script></body>
 </html>
