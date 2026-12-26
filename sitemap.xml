@@ -3,4 +3,6 @@
   <url><loc>https://gacfirearms.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://gacfirearms.com/shop</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
   <url><loc>https://gacfirearms.com/apparel</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://gacfirearms.com/transfers</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://gacfirearms.com/policies</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>
