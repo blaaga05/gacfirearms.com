@@ -25,9 +25,9 @@ test("public catalog view contains no serial, private table access stays service
 test("public firearm request flow never collects payment details or creates a disposition", () => {
   assert.match(storefront, /gac_firearm_catalog/);
   assert.doesNotMatch(storefront, /serial_number|credit.?card|cardNumber|cvv/i);
-  assert.doesNotMatch(orderFunction, /Authorize\.Net|chargeCustomerProfile|api\/Dispositions/i);
-  assert.match(orderFunction, /gac_firearm_order_requests/);
-  assert.match(orderFunction, /buyer_acknowledges_review/);
+  // The old public request form is retired: it refuses every request and never reaches the database.
+  assert.match(orderFunction, /status: 410/);
+  assert.doesNotMatch(orderFunction, /SUPABASE_SERVICE_ROLE_KEY|rest\/v1|Authorize\.Net|api\/Dispositions/i);
 });
 
 test("only the owner function reads serials and can publish a priced listing", () => {
@@ -35,4 +35,14 @@ test("only the owner function reads serials and can publish a priced listing", (
   assert.match(adminFunction, /serial_number/);
   assert.match(adminFunction, /Set a price before publishing/);
   assert.match(adminFunction, /FASTBOUND_ACCOUNT_NUMBER/);
+});
+
+test("site sends security headers on every page", async () => {
+  const headers = await readFile(new URL("../_headers", import.meta.url), "utf8");
+  const all = headers.split(/^\/\*$/m)[1] || "";
+  assert.match(all, /frame-ancestors 'none'/);
+  assert.match(all, /X-Frame-Options: DENY/);
+  assert.match(all, /X-Content-Type-Options: nosniff/);
+  assert.match(all, /Strict-Transport-Security: max-age=\d+/);
+  assert.match(headers, /pages\.dev\/\*\n\s+X-Robots-Tag: noindex/);
 });
