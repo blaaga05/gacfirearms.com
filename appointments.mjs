@@ -123,23 +123,16 @@ export function countdown(iso, now = Date.now()) {
   return "";
 }
 
-// Side-scroll hints (‹ ›) for horizontally scrolling chip rows, matching the member tab bar.
-function withScrollHints(row) {
-  const wrap = el("div", null, "ap-scroll");
-  const mk = (cls, label, glyph, dir) => { const b = el("button", null, "ap-hint " + cls); b.type = "button"; b.setAttribute("aria-label", label); b.hidden = true; const g = el("span", glyph); g.setAttribute("aria-hidden", "true"); b.append(g); b.onclick = () => row.scrollBy({ left: dir * Math.max(120, row.clientWidth * 0.7), behavior: "smooth" }); return b; };
-  const prev = mk("prev", "Scroll left", "‹", -1), next = mk("next", "Scroll right", "›", 1);
-  const update = () => { const max = row.scrollWidth - row.clientWidth; prev.hidden = !(max > 2 && row.scrollLeft > 2); next.hidden = !(max > 2 && row.scrollLeft < max - 2); };
-  row.addEventListener("scroll", update, { passive: true }); window.addEventListener("resize", update);
-  if ("ResizeObserver" in window) new ResizeObserver(update).observe(row);
-  wrap.append(row, prev, next); requestAnimationFrame(update); setTimeout(update, 300);
-  return wrap;
-}
-
 const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:6px}.ap-card.ok{border-color:#86b495}.ap-card.wait{border-color:#d6ab62}
 .ap-when{font-size:18px;font-weight:700;color:#f1ead6}.ap-sub{font-size:13px;color:#b7c3bb;overflow-wrap:anywhere}.ap-pill{justify-self:start;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid #485c4c;color:#d5e3c9}
 .ap-pill[data-s=confirmed]{border-color:#86b495;color:#bfe3c8}.ap-pill[data-s=requested]{border-color:#d6ab62;color:#ffe1a6}.ap-pill[data-s=declined],.ap-pill[data-s=cancelled],.ap-pill[data-s=no_show]{border-color:#8a5a52;color:#f0c3b8}
 .ap-actions{display:flex;gap:8px;flex-wrap:wrap}.ap-actions button,.ap-actions a{margin:0;min-height:38px;padding:8px 14px}.ap-contact{background:#18221c;border-radius:10px;padding:12px;display:grid;gap:6px}.ap-contact a{color:#e8cf8c}
-.ap-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}.ap-chips button{margin:0;flex:0 0 auto;min-height:40px;padding:8px 14px;white-space:nowrap}.ap-chips button[aria-pressed=true],.ap-times button[aria-pressed=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}
+.ap-reasons{display:grid;gap:8px}.ap-reasons button{margin:0;display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:12px 14px;text-align:left;font-size:17px;font-weight:700;color:#f1ead6;background:#1d1a10;border:2px solid #a88a48;border-radius:12px}
+.ap-reasons .ap-radio{flex:0 0 auto;display:grid;place-items:center;width:24px;height:24px;box-sizing:border-box;border:2px solid #d4b466;border-radius:50%;font-size:15px;line-height:1}
+.ap-reasons.chosen button[aria-checked=false]{background:#18221c;border-color:#485c4c;color:#d5e3c9}.ap-reasons.chosen button[aria-checked=false] .ap-radio{border-color:#7f9485}
+.ap-reasons button[aria-checked=true]{background:#d4b466;border-color:#f3d98f;color:#1a1508}.ap-reasons button[aria-checked=true] .ap-radio{background:#1a1508;border-color:#1a1508;color:#f3d98f}
+.ap-need{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:#d4b466;color:#1a1508;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none}
+.ap-times button[aria-pressed=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}
 .ap-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.ap-times button{margin:0;min-height:40px;padding:8px 0}.ap-form{display:grid;gap:10px;max-width:620px}.ap-form textarea,.ap-form input,.ap-form select{margin:0}
 .ap-step{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#c6a65a;margin:6px 0 0}.ap-invite{border:1px solid #d6ab62;background:#221d10;border-radius:12px;padding:14px;display:grid;gap:8px;margin:10px 0}
 .ap-hours{display:grid;gap:8px}.ap-day-row{border:1px solid #2c3a30;border-radius:10px;padding:10px;display:grid;gap:8px}.ap-day-row.closed{opacity:.7}
@@ -165,10 +158,6 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-bline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ap-btime{font-weight:800;color:#f1ead6}.ap-bcount{font-size:13px;color:#1a1508;background:#f3d98f;border-radius:999px;padding:1px 8px;font-weight:700}
 .ap-bwho{font-weight:700;color:#f1ead6;overflow-wrap:anywhere}.ap-bsub{font-size:13px;color:#c9c2a8;overflow-wrap:anywhere}
 .ap-banner .ap-actions button{min-height:40px}.ap-wait{color:#ffe1a6;font-weight:700}
-.ap-scroll{position:relative;min-width:0}.ap-scroll .ap-chips{min-width:0}.ap-hint{position:absolute;top:0;bottom:8px;z-index:2;display:flex;align-items:center;width:56px;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;cursor:pointer;color:#dce6dd;min-height:0!important}
-.ap-hint[hidden]{display:none}.ap-hint span{display:grid;place-items:center;width:30px;height:30px;border:1px solid #3c4d41;border-radius:999px;background:#111915;font-size:20px;line-height:1;box-shadow:0 2px 10px #000a}
-.ap-hint.next{right:0;justify-content:flex-end;background:linear-gradient(90deg,rgba(16,23,17,0),#101711 55%)!important}.ap-hint.prev{left:0;justify-content:flex-start;background:linear-gradient(270deg,rgba(16,23,17,0),#101711 55%)!important}
-.ap-hint.next span{animation:apHintNudge 1.6s ease-in-out 2}@keyframes apHintNudge{0%,100%{transform:none}50%{transform:translateX(4px)}}@media(prefers-reduced-motion:reduce){.ap-hint.next span{animation:none}}
 .ap-missing{outline:2px solid #e58b78;outline-offset:4px;border-radius:10px}.ap-err{border:1px solid #d2776e;background:#321916;color:#ffd0cc;border-radius:10px;padding:12px 14px;font-weight:700;margin:0}
 .ap-notsent{border:1px solid #d6ab62;background:#221d10;color:#ffe1a6;border-radius:10px;padding:12px 14px;font-weight:700;margin:0}
 .ap-sent{border:1px solid #86b495;background:#14311c;color:#dff5d5;border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:4px}.ap-sent strong{font-size:18px}
@@ -251,12 +240,13 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     const box = $m("apBook"); box.replaceChildren(); if (!book || !slotsData) return;
     const tz = slotsData.timezone, days = groupSlots(slotsData.slots, tz);
     const form = el("div", null, "ap-form");
-    form.append(el("h3", "Book a visit"), el("p", "1 · What is the visit for?", "ap-step"));
-    const reasons = el("div", null, "ap-chips");
-    for (const [k, label] of REASONS) { const b = el("button", label, "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.reason === k)); b.onclick = () => { book.reason = k; book.error = null; renderBooking(); }; reasons.append(b); }
+    const reasonStep = el("p", "1 · What is the visit for?", "ap-step"); reasonStep.id = "apReasonStep"; if (!book.reason) reasonStep.append(el("span", "Choose one", "ap-need"));
+    form.append(el("h3", "Book a visit"), reasonStep);
+    const reasons = el("div", null, "ap-reasons" + (book.reason ? " chosen" : "")); reasons.setAttribute("role", "radiogroup"); reasons.setAttribute("aria-labelledby", "apReasonStep");
+    for (const [k, label] of REASONS) { const on = book.reason === k, b = el("button", null, "secondary"), dot = el("span", on ? "✓" : "", "ap-radio"); dot.setAttribute("aria-hidden", "true"); b.append(dot, el("span", label)); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.onclick = () => { book.reason = k; book.error = null; renderBooking(); }; reasons.append(b); }
     const missing = book.error?.field;
     if (missing === "reason") reasons.classList.add("ap-missing");
-    form.append(withScrollHints(reasons));
+    form.append(reasons);
     const note = el("textarea"); note.rows = 2; note.maxLength = 500; note.id = "apNote"; note.value = book.note;
     note.placeholder = book.reason === "other" ? "Tell GAC what the visit is for (required)" : "Anything GAC should know? (optional)";
     note.oninput = () => { book.note = note.value; };
