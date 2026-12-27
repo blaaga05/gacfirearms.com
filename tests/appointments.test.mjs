@@ -47,3 +47,12 @@ test('owner reminder lists confirmed visits in the next week and counts requests
   assert.equal(countdown('2026-12-16T16:00:00Z', now), 'in 1 hr');
   assert.equal(countdown('2026-12-16T15:45:00Z', now), 'in 45 min');
 });
+import { bookingMissing } from '../appointments.mjs';
+test('booking form names the first thing still missing', () => {
+  const full = { reason: 'pickup', note: '', day: '2026-12-28', slot: '2026-12-28T22:30:00Z' };
+  assert.equal(bookingMissing(full), null);
+  assert.equal(bookingMissing({ ...full, reason: '' }).field, 'reason');
+  assert.equal(bookingMissing({ ...full, reason: 'other', note: ' a ' }).field, 'note');
+  assert.equal(bookingMissing({ ...full, day: null, slot: null }).field, 'day');
+  assert.equal(bookingMissing({ ...full, slot: null }).field, 'time');
+});
