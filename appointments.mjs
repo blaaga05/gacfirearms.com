@@ -8,6 +8,14 @@
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 const rpc = async (client, name, args = {}) => { const { data, error } = await client.rpc(name, args); if (error) throw error; return data; };
 export const REASONS = [["pickup", "Firearm pickup / transfer"], ["nfa", "NFA / suppressor paperwork"], ["other", "Other"]];
+// What still has to be filled in before a visit request can be sent, or null when it is ready.
+export function bookingMissing(b) {
+  if (!b.reason) return { field: "reason", text: "Pick what the visit is for." };
+  if (b.reason === "other" && (b.note || "").trim().length < 3) return { field: "note", text: "Tell GAC what the visit is for." };
+  if (!b.day) return { field: "day", text: "Pick a day." };
+  if (!b.slot) return { field: "time", text: "Pick a time." };
+  return null;
+}
 export const reasonLabel = (r) => (REASONS.find(([k]) => k === r) || [, "Other"])[1];
 const DAYS = [["1", "Monday"], ["2", "Tuesday"], ["3", "Wednesday"], ["4", "Thursday"], ["5", "Friday"], ["6", "Saturday"], ["7", "Sunday"]];
 const STATUS = { requested: "Waiting for GAC to confirm", confirmed: "Confirmed", declined: "Not approved", cancelled: "Cancelled", completed: "Completed", no_show: "Missed" };
@@ -145,12 +153,15 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-bline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.ap-btime{font-weight:800;color:#f1ead6}.ap-bcount{font-size:13px;color:#1a1508;background:#f3d98f;border-radius:999px;padding:1px 8px;font-weight:700}
 .ap-bwho{font-weight:700;color:#f1ead6;overflow-wrap:anywhere}.ap-bsub{font-size:13px;color:#c9c2a8;overflow-wrap:anywhere}
 .ap-banner .ap-actions button{min-height:40px}.ap-wait{color:#ffe1a6;font-weight:700}
+.ap-missing{outline:2px solid #e58b78;outline-offset:4px;border-radius:10px}.ap-err{border:1px solid #d2776e;background:#321916;color:#ffd0cc;border-radius:10px;padding:12px 14px;font-weight:700;margin:0}
+.ap-notsent{border:1px solid #d6ab62;background:#221d10;color:#ffe1a6;border-radius:10px;padding:12px 14px;font-weight:700;margin:0}
+.ap-sent{border:1px solid #86b495;background:#14311c;color:#dff5d5;border-radius:12px;padding:14px;margin:10px 0;display:grid;gap:4px}.ap-sent strong{font-size:18px}
 .msg-visit-btn{margin:0 0 0 auto;min-height:34px;padding:6px 12px;font-size:13px}
 `;
 
 export function mountAppointments({ client, addPanel, addAdmin, action, status, getMembers = () => [], onMemberCount = () => {}, onOwnerCount = () => {}, openMessages = () => {}, showMember = () => {}, bannerHost = null, openOwner = () => {} }) {
   if (!document.getElementById("apStyle")) { const s = el("style", STYLE); s.id = "apStyle"; document.head.append(s); }
-  let owner = false, signedIn = false, mine = null, slotsData = null, book = null, ownerList = [], settings = null, ownerTab = "requests";
+  let owner = false, signedIn = false, mine = null, slotsData = null, book = null, sent = null, ownerList = [], settings = null, ownerTab = "requests";
 
   // ---------------- Member ----------------
   const mp = addPanel("appointments", "Appointments", '<div class="card"><h2>Visit GAC</h2><p class="small">Need to pick up a firearm or handle paperwork in person? Request a time and GAC will confirm it. The address and contact details appear here once your visit is confirmed.</p><div id="apInvites"></div><div id="apUpcoming"></div><div id="apBook"></div><details id="apPastWrap" hidden><summary class="small" style="cursor:pointer;padding:8px 0">Past visits</summary><div id="apPast"></div></details></div>');
@@ -208,13 +219,14 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     onMemberCount((mine.invites || []).length);
     if (!book) {
       bookBox.replaceChildren();
+      if (sent) { const ok = el("div", null, "ap-sent"); ok.id = "apSent"; ok.setAttribute("role", "status"); ok.append(el("strong", "✓ Request sent"), el("span", sent), el("span", "GAC still has to confirm it. You'll see it marked Confirmed above once that's done.")); bookBox.append(ok); }
       if (!mine.enabled) bookBox.append(el("p", "Visits aren't open for booking right now. Send GAC a message if you need to come by.", "ap-empty"));
       else if (upcoming.length >= 2) bookBox.append(el("p", "You have 2 upcoming visits. Cancel one to book another.", "ap-empty"));
       else { const b = el("button", upcoming.length ? "Book another visit" : "Book a visit"); b.type = "button"; b.onclick = () => openBooking(); bookBox.append(b); }
     }
   }
   async function openBooking(reason = "", invite = null) {
-    book = { reason, invite, note: "", day: null, slot: null };
+    sent = null; book = { reason, invite, note: "", day: null, slot: null, error: null };
     showMember();
     await action(async () => { slotsData = await rpc(client, "gac_appointment_slots"); renderBooking(); });
     $m("apBook").scrollIntoView?.({ behavior: "smooth", block: "start" });
@@ -225,17 +237,20 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     const form = el("div", null, "ap-form");
     form.append(el("h3", "Book a visit"), el("p", "1 · What is the visit for?", "ap-step"));
     const reasons = el("div", null, "ap-chips");
-    for (const [k, label] of REASONS) { const b = el("button", label, "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.reason === k)); b.onclick = () => { book.reason = k; renderBooking(); }; reasons.append(b); }
+    for (const [k, label] of REASONS) { const b = el("button", label, "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.reason === k)); b.onclick = () => { book.reason = k; book.error = null; renderBooking(); }; reasons.append(b); }
+    const missing = book.error?.field;
+    if (missing === "reason") reasons.classList.add("ap-missing");
     form.append(reasons);
     const note = el("textarea"); note.rows = 2; note.maxLength = 500; note.id = "apNote"; note.value = book.note;
     note.placeholder = book.reason === "other" ? "Tell GAC what the visit is for (required)" : "Anything GAC should know? (optional)";
     note.oninput = () => { book.note = note.value; };
+    if (missing === "note") note.classList.add("ap-missing");
     form.append(note, el("p", "2 · Pick a day", "ap-step"));
     if (!days.length) form.append(el("p", "No open times right now. Check back soon or message GAC.", "ap-empty"));
     else {
       if (book.day && !days.some((d) => d.day === book.day)) { book.day = null; book.slot = null; }
       const chosen = days.find((d) => d.day === book.day);
-      const pick = el("button", null, "secondary ap-daybtn"); pick.type = "button"; pick.id = "apDayBtn";
+      const pick = el("button", null, "secondary ap-daybtn"); pick.type = "button"; pick.id = "apDayBtn"; if (missing === "day") pick.classList.add("ap-missing");
       pick.append(el("span", "📅", "ap-cal-ico"), el("span", chosen ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(chosen.day + "T12:00:00Z")) : "Choose a day"), el("span", "▾", "ap-caret"));
       // Always fetch fresh open times before showing the calendar, so newly blocked or booked days never appear.
       pick.onclick = () => action(async () => {
@@ -243,27 +258,35 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
         const fresh = groupSlots(slotsData.slots, slotsData.timezone);
         if (!fresh.length) { renderBooking(); throw Error("No open times right now. Check back soon or message GAC."); }
         if (book.day && !fresh.some((d) => d.day === book.day)) { book.day = null; book.slot = null; renderBooking(); }
-        openCalendar(fresh, book.day, (day) => { book.day = day; book.slot = null; renderBooking(); });
+        openCalendar(fresh, book.day, (day) => { book.day = day; book.slot = null; book.error = null; renderBooking(); });
       });
       form.append(pick, el("p", days.length + " day" + (days.length === 1 ? "" : "s") + " with open times · next: " + days[0].label, "ap-sub"));
       if (chosen) {
         form.append(el("p", "3 · Pick a time (" + (slotsData.slot_minutes || 30) + " minutes)", "ap-step"));
-        const times = el("div", null, "ap-times");
-        for (const s of chosen.slots) { const b = el("button", fmtTime(s, tz), "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.slot === s)); b.onclick = () => { book.slot = s; renderBooking(); }; times.append(b); }
+        const times = el("div", null, "ap-times" + (missing === "time" ? " ap-missing" : ""));
+        for (const s of chosen.slots) { const b = el("button", fmtTime(s, tz), "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.slot === s)); b.onclick = () => { book.slot = s; book.error = null; renderBooking(); }; times.append(b); }
       form.append(times);
       }
     }
     const row = el("div", null, "ap-actions"), send = el("button", book.slot ? "Request " + fmtWhen(book.slot, tz) : "Request this visit"), back = el("button", "Cancel", "secondary");
     send.type = back.type = "button"; send.id = "apSend";
-    send.onclick = () => action(async () => {
-      if (!book.reason) throw Error("Pick what the visit is for.");
-      if (!book.slot) throw Error("Pick a day and time.");
-      if (book.reason === "other" && book.note.trim().length < 3) throw Error("Tell GAC what the visit is for.");
-      try { await rpc(client, "gac_request_appointment", { p_starts_at: book.slot, p_reason: book.reason, p_note: book.note, p_invite: book.invite }); }
-      catch (e) { slotsData = await rpc(client, "gac_appointment_slots").catch(() => slotsData); book.slot = null; renderBooking(); throw e; }
-      book = null; status("Visit requested. GAC will confirm it and you'll get a notification."); await loadMember();
-    });
+    // Problems show right above this button: the page-wide status line is at the top, out of sight on a phone.
+    const showError = (error) => { if (!book) return; book.error = error; renderBooking(); $m("apError")?.scrollIntoView?.({ behavior: "smooth", block: "center" }); };
+    send.onclick = () => {
+      const gap = bookingMissing(book); if (gap) { showError(gap); return; }
+      book.error = null;
+      return action(async () => {
+        const when = fmtWhen(book.slot, tz);
+        try { await rpc(client, "gac_request_appointment", { p_starts_at: book.slot, p_reason: book.reason, p_note: book.note, p_invite: book.invite }); }
+        catch (e) { slotsData = await rpc(client, "gac_appointment_slots").catch(() => slotsData); book.slot = null; showError({ field: "", text: "Not sent. " + (e.message || "Please try again.") }); throw e; }
+        book = null; sent = when; status("Visit requested. GAC will confirm it and you'll get a notification.");
+        await loadMember().catch(() => renderMember());
+        $m("apSent")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      });
+    };
     back.onclick = () => { book = null; renderMember(); };
+    if (book.error) { const err = el("p", book.error.text, "ap-err"); err.id = "apError"; err.setAttribute("role", "alert"); form.append(err); }
+    else if (book.slot) { const hint = el("p", "Not sent yet: tap Request to finish.", "ap-notsent"); hint.id = "apNotSent"; hint.setAttribute("role", "status"); form.append(hint); }
     row.append(send, back); form.append(row, el("p", "You'll see the address and contact details after GAC confirms.", "ap-sub"));
     box.append(form);
   }
