@@ -127,7 +127,14 @@ const STYLE = `.ap-card{border:1px solid #35473b;border-radius:12px;padding:14px
 .ap-when{font-size:18px;font-weight:700;color:#f1ead6}.ap-sub{font-size:13px;color:#b7c3bb;overflow-wrap:anywhere}.ap-pill{justify-self:start;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid #485c4c;color:#d5e3c9}
 .ap-pill[data-s=confirmed]{border-color:#86b495;color:#bfe3c8}.ap-pill[data-s=requested]{border-color:#d6ab62;color:#ffe1a6}.ap-pill[data-s=declined],.ap-pill[data-s=cancelled],.ap-pill[data-s=no_show]{border-color:#8a5a52;color:#f0c3b8}
 .ap-actions{display:flex;gap:8px;flex-wrap:wrap}.ap-actions button,.ap-actions a{margin:0;min-height:38px;padding:8px 14px}.ap-contact{background:#18221c;border-radius:10px;padding:12px;display:grid;gap:6px}.ap-contact a{color:#e8cf8c}
-.ap-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}.ap-chips button{margin:0;flex:0 0 auto;min-height:40px;padding:8px 14px;white-space:nowrap}.ap-chips button[aria-pressed=true],.ap-times button[aria-pressed=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}
+.ap-reasons{display:grid;gap:6px}.ap-reasons button{margin:0;display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 12px;text-align:left;font-size:15px;font-weight:700;color:#f1ead6;background:#1d1a10;border:1px solid #a88a48;border-radius:9px}
+.ap-reasons .ap-radio{flex:0 0 auto;display:grid;place-items:center;width:18px;height:18px;box-sizing:border-box;border:2px solid #d4b466;border-radius:50%;font-size:12px;line-height:1}
+.ap-reasons.chosen button[aria-checked=false]{background:#18221c;border-color:#485c4c;color:#d5e3c9}.ap-reasons.chosen button[aria-checked=false] .ap-radio{border-color:#7f9485}
+.ap-reasons button[aria-checked=true]{background:#d4b466;border-color:#f3d98f;color:#1a1508}.ap-reasons button[aria-checked=true] .ap-radio{background:#1a1508;border-color:#1a1508;color:#f3d98f}
+.ap-send{display:flex;align-items:center;justify-content:center;flex:1 1 100%;min-height:46px!important;font-size:16px;font-weight:700;border-radius:9px;background:#1d1a10;border:1px solid #a88a48;color:#f1ead6}
+.ap-send.ready{background:#d4b466;border-color:#f3d98f;color:#1a1508;animation:apSendGlow 1.8s ease-in-out infinite}@keyframes apSendGlow{0%,100%{box-shadow:0 0 0 0 rgba(243,217,143,.55)}50%{box-shadow:0 0 0 6px rgba(243,217,143,.12)}}@media(prefers-reduced-motion:reduce){.ap-send.ready{animation:none;box-shadow:0 0 0 4px rgba(243,217,143,.25)}}
+.ap-need{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:#d4b466;color:#1a1508;font-size:12px;font-weight:700;letter-spacing:0;text-transform:none}
+.ap-times button[aria-pressed=true]{background:#2a2414;border-color:#d4b466;color:#f3d98f}
 .ap-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.ap-times button{margin:0;min-height:40px;padding:8px 0}.ap-form{display:grid;gap:10px;max-width:620px}.ap-form textarea,.ap-form input,.ap-form select{margin:0}
 .ap-step{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#c6a65a;margin:6px 0 0}.ap-invite{border:1px solid #d6ab62;background:#221d10;border-radius:12px;padding:14px;display:grid;gap:8px;margin:10px 0}
 .ap-hours{display:grid;gap:8px}.ap-day-row{border:1px solid #2c3a30;border-radius:10px;padding:10px;display:grid;gap:8px}.ap-day-row.closed{opacity:.7}
@@ -235,15 +242,16 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     const box = $m("apBook"); box.replaceChildren(); if (!book || !slotsData) return;
     const tz = slotsData.timezone, days = groupSlots(slotsData.slots, tz);
     const form = el("div", null, "ap-form");
-    form.append(el("h3", "Book a visit"), el("p", "1 · What is the visit for?", "ap-step"));
-    const reasons = el("div", null, "ap-chips");
-    for (const [k, label] of REASONS) { const b = el("button", label, "secondary"); b.type = "button"; b.setAttribute("aria-pressed", String(book.reason === k)); b.onclick = () => { book.reason = k; book.error = null; renderBooking(); }; reasons.append(b); }
+    const reasonStep = el("p", "1 · What is the visit for?", "ap-step"); reasonStep.id = "apReasonStep"; if (!book.reason) reasonStep.append(el("span", "Choose one", "ap-need"));
+    form.append(el("h3", "Book a visit"), reasonStep);
+    const reasons = el("div", null, "ap-reasons" + (book.reason ? " chosen" : "")); reasons.setAttribute("role", "radiogroup"); reasons.setAttribute("aria-labelledby", "apReasonStep");
+    for (const [k, label] of REASONS) { const on = book.reason === k, b = el("button", null, "secondary"), dot = el("span", on ? "✓" : "", "ap-radio"); dot.setAttribute("aria-hidden", "true"); b.append(dot, el("span", label)); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.onclick = () => { book.reason = k; book.error = null; renderBooking(); }; reasons.append(b); }
     const missing = book.error?.field;
     if (missing === "reason") reasons.classList.add("ap-missing");
     form.append(reasons);
     const note = el("textarea"); note.rows = 2; note.maxLength = 500; note.id = "apNote"; note.value = book.note;
     note.placeholder = book.reason === "other" ? "Tell GAC what the visit is for (required)" : "Anything GAC should know? (optional)";
-    note.oninput = () => { book.note = note.value; };
+    note.oninput = () => { const was = !bookingMissing(book); book.note = note.value; if (was !== !bookingMissing(book)) { const at = note.selectionStart; renderBooking(); const n = $m("apNote"); n.focus({ preventScroll: true }); n.setSelectionRange(at, at); } };
     if (missing === "note") note.classList.add("ap-missing");
     form.append(note, el("p", "2 · Pick a day", "ap-step"));
     if (!days.length) form.append(el("p", "No open times right now. Check back soon or message GAC.", "ap-empty"));
@@ -270,6 +278,8 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     }
     const row = el("div", null, "ap-actions"), send = el("button", book.slot ? "Request " + fmtWhen(book.slot, tz) : "Request this visit"), back = el("button", "Cancel", "secondary");
     send.type = back.type = "button"; send.id = "apSend";
+    const ready = !bookingMissing(book); send.className = "ap-send" + (ready ? " ready" : "");
+    const sendStep = el("p", "Last step · Send it", "ap-step"); if (ready) sendStep.append(el("span", "Tap to send", "ap-need")); form.append(sendStep);
     // Problems show right above this button: the page-wide status line is at the top, out of sight on a phone.
     const showError = (error) => { if (!book) return; book.error = error; renderBooking(); $m("apError")?.scrollIntoView?.({ behavior: "smooth", block: "center" }); };
     send.onclick = () => {
