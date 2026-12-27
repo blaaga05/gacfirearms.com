@@ -279,7 +279,7 @@ export function mountAppointments({ client, addPanel, addAdmin, action, status, 
     const row = el("div", null, "ap-actions"), send = el("button", book.slot ? "Request " + fmtWhen(book.slot, tz) : "Request this visit"), back = el("button", "Cancel", "secondary");
     send.type = back.type = "button"; send.id = "apSend";
     const ready = !bookingMissing(book); send.className = "ap-send" + (ready ? " ready" : "");
-    const sendStep = el("p", "Last step · Send your request", "ap-step"); if (ready) sendStep.append(el("span", "Tap to send", "ap-need")); form.append(sendStep);
+    const sendStep = el("p", "Last step · Send it", "ap-step"); if (ready) sendStep.append(el("span", "Tap to send", "ap-need")); form.append(sendStep);
     // Problems show right above this button: the page-wide status line is at the top, out of sight on a phone.
     const showError = (error) => { if (!book) return; book.error = error; renderBooking(); $m("apError")?.scrollIntoView?.({ behavior: "smooth", block: "center" }); };
     send.onclick = () => {
