@@ -64,7 +64,7 @@ export function mountGroupPicker(select) {
     button.disabled = !opts.length;
     count.hidden = opts.length < 2; countText.textContent = opts.length + " groups";
     button.setAttribute("aria-label", "Callsign group: " + titleOf(current) + (current?.dataset.state ? ", " + current.dataset.state : "") + (opts.length > 1 ? ". " + opts.length + " groups available, tap to switch" : ""));
-    if (!opts.length) title.textContent = "No groups yet";
+    if (!opts.length) title.textContent = "No open groups";
     list.replaceChildren();
     for (const o of opts) {
       const li = document.createElement("li"), item = document.createElement("button");
