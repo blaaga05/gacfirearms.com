@@ -15,8 +15,8 @@ const CSS = `.art-zoom-wrap{position:relative;display:block}
 .art-zoom-wrap .portal-image{display:block}
 .art-zoom-wrap.can-zoom .portal-image{cursor:zoom-in}
 .art-zoom-wrap .portal-image:focus-visible{outline:2px solid #d4b466;outline-offset:2px}
-.art-zoom-hint{position:absolute;right:10px;bottom:10px;display:none;align-items:center;gap:6px;padding:6px 10px;border:1px solid #5e785e;border-radius:999px;background:#0a100ce6;color:#dbe7d6;font-size:12px;line-height:1;pointer-events:none}
-.art-zoom-wrap.can-zoom .art-zoom-hint{display:inline-flex}
+.art-zoom-hint{position:absolute;right:9px;bottom:9px;display:none;color:#dbe7d6;opacity:.45;line-height:0;pointer-events:none}
+.art-zoom-wrap.can-zoom .art-zoom-hint{display:block}
 dialog.art-zoom{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#050806;color:#e8efe7;overflow:hidden}
 dialog.art-zoom::backdrop{background:#050806}
 .art-zoom-stage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:zoom-in;user-select:none;-webkit-user-select:none}
@@ -37,7 +37,7 @@ export function mountArtZoom(image, { fallback = "" } = {}) {
   const style = document.createElement("style"); style.textContent = CSS; document.head.append(style);
   const wrap = document.createElement("span"); wrap.className = "art-zoom-wrap"; image.before(wrap);
   const hint = document.createElement("span"); hint.className = "art-zoom-hint"; hint.setAttribute("aria-hidden", "true");
-  hint.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 8v5M8 10.5h5"/></svg>Tap to zoom';
+  hint.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 8v5M8 10.5h5"/></svg>';
   wrap.append(image, hint);
 
   const dialog = document.createElement("dialog"); dialog.className = "art-zoom"; dialog.setAttribute("aria-label", "Collection artwork, full screen");
